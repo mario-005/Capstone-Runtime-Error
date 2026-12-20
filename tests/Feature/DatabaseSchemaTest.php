@@ -2,6 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\Ingredient;
+use App\Models\Menu;
+use App\Models\Unit;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -44,7 +47,9 @@ class DatabaseSchemaTest extends TestCase
             $this->assertTrue(Schema::hasTable($table), "Table [{$table}] was not created.");
         }
 
-        $indexes = collect(DB::select("SELECT name FROM sqlite_master WHERE type = 'index'"))
+        $indexes = collect(Schema::getIndexes('recipe_versions'))
+            ->merge(Schema::getIndexes('unit_conversions'))
+            ->merge(Schema::getIndexes('stock_movements'))
             ->pluck('name');
 
         $this->assertContains('recipe_versions_one_active_per_menu', $indexes);
@@ -53,11 +58,9 @@ class DatabaseSchemaTest extends TestCase
         $this->assertContains('stock_movements_ingredient_created_index', $indexes);
     }
 
-    public function test_sqlite_foreign_keys_and_domain_constraints_are_enabled(): void
+    public function test_foreign_keys_and_domain_constraints_are_enabled(): void
     {
-        $foreignKeys = DB::selectOne('PRAGMA foreign_keys');
-
-        $this->assertSame(1, $foreignKeys->foreign_keys);
+        $this->assertNotEmpty(Schema::getForeignKeys('user_roles'));
 
         $this->expectException(QueryException::class);
 
@@ -122,5 +125,44 @@ class DatabaseSchemaTest extends TestCase
             'created_by' => $user->id,
             'created_at' => now(),
         ]);
+    }
+
+    public function test_audit_logs_reject_invalid_json(): void
+    {
+        $this->expectException(QueryException::class);
+
+        DB::table('audit_logs')->insert([
+            'id' => (string) Str::uuid(),
+            'action' => 'CREATE',
+            'entity_type' => 'menu',
+            'entity_id' => (string) Str::uuid(),
+            'before_json' => '{invalid',
+            'created_at' => now(),
+        ]);
+    }
+
+    public function test_personal_access_tokens_support_uuid_users(): void
+    {
+        $user = User::factory()->create();
+        $token = $user->createToken('schema-test');
+
+        $this->assertSame($user->id, $token->accessToken->tokenable_id);
+        $this->assertTrue($token->accessToken->tokenable->is($user));
+    }
+
+    public function test_short_code_migration_preserves_existing_records_and_relations(): void
+    {
+        $menu = Menu::factory()->create(['code' => 'MNU-LONG-CODE']);
+        $unit = Unit::factory()->create(['code' => 'BUNGKUS']);
+        $ingredient = Ingredient::factory()->create(['code' => 'BHN-LONG-CODE', 'base_unit_id' => $unit->id]);
+        $migration = require database_path('migrations/2026_10_06_105004_shorten_master_data_codes.php');
+
+        $migration->down();
+        $migration->up();
+
+        $this->assertMatchesRegularExpression('/^MNU[0-9]{3}$/', $menu->fresh()->code);
+        $this->assertMatchesRegularExpression('/^BHN[0-9]{3}$/', $ingredient->fresh()->code);
+        $this->assertSame('BKS', $unit->fresh()->code);
+        $this->assertSame($unit->id, $ingredient->fresh()->base_unit_id);
     }
 }

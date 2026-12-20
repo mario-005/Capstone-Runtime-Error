@@ -23,7 +23,7 @@ class MenuController extends Controller
         if (request()->filled('q')) {
             $search = '%'.request()->string('q')->trim()->toString().'%';
             $query->where(function ($query) use ($search): void {
-                $query->where('name', 'like', $search)->orWhere('code', 'like', $search);
+                $query->whereLike('name', $search)->orWhereLike('code', $search);
             });
         }
 

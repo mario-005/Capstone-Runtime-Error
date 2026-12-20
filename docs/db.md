@@ -1,6 +1,6 @@
 # Database Design
 
-SQLite adalah database yang digunakan. Nama field pada dokumen ini menjadi kontrak bagi [api.md](api.md). ID UUID dan waktu ISO 8601 UTC disimpan sebagai `TEXT`. Kuantitas serta nilai uang disimpan sebagai `NUMERIC`; presisi tiga dan dua desimal divalidasi pada aplikasi karena SQLite tidak membatasi skala `NUMERIC`. Foreign key, constraint domain, dan partial unique index tetap ditegakkan oleh database.
+PostgreSQL Supabase adalah database yang digunakan. Nama field pada dokumen ini menjadi kontrak bagi [api.md](api.md). ID pengguna dan foreign key ke pengguna memakai `UUID`; ID domain lainnya dan waktu ISO 8601 UTC memakai `TEXT`. Kolom JSON memakai tipe native `JSON`. Kuantitas serta nilai uang disimpan sebagai `NUMERIC`; presisi tiga dan dua desimal divalidasi pada aplikasi karena kolom `NUMERIC` belum menetapkan skala. Foreign key, constraint domain, dan partial unique index tetap ditegakkan oleh database.
 
 ## ERD
 ```mermaid
@@ -93,7 +93,7 @@ Untuk `PER_PORTION`, `yield_quantity` menyatakan jumlah porsi yang dihasilkan re
 
 ## Transaksi dan pengendalian konkurensi
 
-`stock_movements` adalah ledger append-only; saldo cepat disimpan pada `ingredients.physical_quantity` dan `allocated_quantity`. Setiap penerimaan, waste, adjustment, penggunaan, alokasi, pelepasan, atau pembatalan memperbarui ledger/saldo dalam satu transaksi write. SQLite menserialisasi proses tulis, sehingga `SELECT ... FOR UPDATE` tidak digunakan. Service tetap memproses `ingredients` dan alokasi terkait dalam urutan ID yang konsisten.
+`stock_movements` adalah ledger append-only; saldo cepat disimpan pada `ingredients.physical_quantity` dan `allocated_quantity`. Setiap penerimaan, waste, adjustment, penggunaan, alokasi, pelepasan, atau pembatalan memperbarui ledger/saldo dalam satu transaksi write. PostgreSQL mendukung row locking melalui `SELECT ... FOR UPDATE` untuk melindungi perubahan saldo bersamaan. Service tetap memproses `ingredients` dan alokasi terkait dalam urutan ID yang konsisten.
 
 Konfirmasi/reallocation, pemakaian, pembatalan, dan fulfillment memeriksa `orders.lock_version` atau `productions.lock_version`. Versi yang tidak cocok menghasilkan 409. Deadlock dapat dicoba ulang secara terbatas hanya bila idempotency key tersedia. Invariant setelah commit: fisik dan alokasi tidak negatif, alokasi tidak melebihi fisik, serta `consumed + released <= allocated`.
 

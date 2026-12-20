@@ -6,7 +6,7 @@ Fondasi aplikasi capstone untuk menghubungkan pesanan langsung dan katering deng
 
 - PHP 8.4 dan Laravel 13
 - React 19, Tailwind CSS 4, dan Vite 8
-- SQLite 3
+- PostgreSQL melalui Supabase
 - Docker Compose
 
 Versi persis PHP package berada di `composer.lock`; versi JavaScript berada di `package-lock.json`.
@@ -26,11 +26,11 @@ Bangun dan jalankan seluruh service:
 docker-compose up --build
 ```
 
-Instalasi Docker Compose modern juga dapat memakai `docker compose` sebagai pengganti `docker-compose`. Aplikasi tersedia di `http://localhost:8000` dan Vite dev server di port `5173`. Migration dijalankan ketika service aplikasi dimulai. Data SQLite disimpan di `database/database.sqlite` pada volume proyek.
+Instalasi Docker Compose modern juga dapat memakai `docker compose` sebagai pengganti `docker-compose`. Aplikasi tersedia di `http://localhost:8000`, Vite dev server di port `5173`, dan gateway WhatsApp (GOWA) di port `3000` untuk tautan/scan QR WhatsApp. Migration dijalankan ketika service aplikasi dimulai. Database memakai PostgreSQL Supabase sesuai konfigurasi `.env`, dan sesi WhatsApp disimpan di volume `whatsapp_storages`.
 
 ## Menjalankan tanpa Docker
 
-Pastikan ekstensi PHP `pdo_sqlite` aktif dan file `database/database.sqlite` tersedia, lalu jalankan:
+Pastikan ekstensi PHP `pdo_pgsql` aktif dan detail koneksi Supabase sudah diisi di `.env`, lalu jalankan:
 
 ```powershell
 composer install
@@ -40,7 +40,7 @@ php artisan migrate
 composer run dev
 ```
 
-Pada instalasi pertama, file database dapat dibuat dengan `New-Item database/database.sqlite -ItemType File` sebelum menjalankan migration.
+Isi `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, dan `DB_PASSWORD` dari Supabase Connect (Session pooler). Gunakan `DB_CONNECTION=pgsql` dan `DB_SSLMODE=require`. Tes membuat schema PostgreSQL sementara yang terpisah dari tabel aplikasi, lalu menghapus schema tersebut setelah selesai.
 
 Pada shell yang tidak memblokir script npm, `npm install` dapat digunakan menggantikan `npm.cmd install`.
 

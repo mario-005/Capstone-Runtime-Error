@@ -1,7 +1,7 @@
 # Architecture
 
 ## Keputusan
-Arsitektur usulan: monolith modular Laravel dengan REST API, React + Tailwind, SQLite, dan Docker Compose untuk development. Microservices, AI, layanan berbayar, dan infrastruktur rumit dihindari karena belum ada kebutuhan atau bukti volume. Fondasi yang terpasang saat ini adalah Laravel 13.34 dan Sanctum 4.3 pada PHP 8.4, React 19.3, Tailwind CSS 4.3, Vite 8.3, dan SQLite 3. Lockfile menjadi sumber versi persis; upgrade mayor harus melalui pemeriksaan kompatibilitas dan pengujian.
+Arsitektur usulan: monolith modular Laravel dengan REST API, React + Tailwind, PostgreSQL Supabase, dan Docker Compose untuk development. Microservices, AI, layanan berbayar, dan infrastruktur rumit dihindari karena belum ada kebutuhan atau bukti volume. Fondasi yang terpasang saat ini adalah Laravel 13.34 dan Sanctum 4.3 pada PHP 8.4, React 19.3, Tailwind CSS 4.3, Vite 8.3, dan PostgreSQL Supabase. Lockfile menjadi sumber versi persis; upgrade mayor harus melalui pemeriksaan kompatibilitas dan pengujian.
 
 ## Diagram
 ```mermaid
@@ -12,7 +12,7 @@ flowchart LR
  Browser[React web] --> API[Laravel REST API]
  API --> Auth[Auth and policy]
  API --> Domain[Application services]
- Domain --> DB[(SQLite)]
+ Domain --> DB[(PostgreSQL Supabase)]
  Domain --> Log[Structured logs]
  DB --> Backup[Encrypted backup]
 ```
@@ -42,7 +42,7 @@ Webhook GOWA dikecualikan dari autentikasi session dan CSRF, tetapi wajib memaka
 
 GOWA dijalankan sebagai service terpisah dengan versi image/API yang dipin. Kontrak integrasi awal memakai event `message`, `device_id`, ID pesan eksternal, JID pengirim, penanda pesan dari akun sendiri, dan teks pesan sesuai payload versi yang dipin. Adapter meneruskan perintah domain ke service transaksi yang membuat order, alokasi, produksi, usage, dan movement secara atomik; panggilan balasan ke GOWA baru dilakukan setelah commit. Upgrade GOWA memerlukan contract test karena payload dapat berubah. GOWA adalah proyek tidak resmi; penggunaan production memerlukan penerimaan risiko dan evaluasi WhatsApp Business Platform resmi.
 
-Backup file SQLite terjadwal, terenkripsi, dan diuji restore di environment terpisah. Backup harus dibuat melalui mekanisme backup SQLite agar snapshot konsisten. Frekuensi, retensi, RPO, dan RTO menunggu V-13/V-14 dan tidak boleh ditebak. Migration production dijalankan terkontrol setelah backup dan memiliki rencana rollback/forward-fix.
+Backup PostgreSQL terjadwal, terenkripsi, dan diuji restore di environment terpisah. Gunakan backup Supabase sesuai paket yang tersedia atau pg_dump agar snapshot konsisten. Frekuensi, retensi, RPO, dan RTO menunggu V-13/V-14 dan tidak boleh ditebak. Migration production dijalankan terkontrol setelah backup dan memiliki rencana rollback/forward-fix.
 
 ## Environment dan deployment minimum
 
@@ -53,7 +53,7 @@ Backup file SQLite terjadwal, terenkripsi, dan diuji restore di environment terp
 | Staging/UAT | UAT dan latihan deployment | data anonim/sintetis; konfigurasi mendekati production; akses terbatas |
 | Production | Operasional | debug mati, HTTPS, backup, monitoring, least privilege, dan data demo dilarang |
 
-Deployment minimum adalah satu host aplikasi yang menjalankan web server, PHP/Laravel, build statis React, dan file SQLite pada storage persisten. Wajib ada HTTPS, health check aplikasi/database, log rotation, backup terjadwal, sinkronisasi waktu, dan prosedur restore. Spesifikasi CPU/RAM/storage baru ditentukan setelah volume V-03 dan anggaran/perangkat V-13 tersedia.
+Deployment minimum adalah satu host aplikasi yang menjalankan web server, PHP/Laravel, build statis React, dan koneksi PostgreSQL Supabase melalui SSL. Wajib ada HTTPS, health check aplikasi/database, log rotation, backup terjadwal, sinkronisasi waktu, dan prosedur restore. Spesifikasi CPU/RAM/storage baru ditentukan setelah volume V-03 dan anggaran/perangkat V-13 tersedia.
 
 ## Queue dan realtime
 MVP tidak memerlukan queue untuk transaksi inti karena konsistensi harus selesai sinkron. Webhook GOWA harus mengembalikan respons cepat setelah event tervalidasi dan dideduplikasi; pengiriman balasan dapat dijalankan sebagai job queue dengan retry terbatas dan idempotensi agar gangguan GOWA tidak menahan request webhook. Realtime tidak wajib; layar dapur dapat polling/refresh terkontrol sampai kebutuhan dan jaringan divalidasi.

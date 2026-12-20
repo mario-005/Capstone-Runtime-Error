@@ -1,6 +1,13 @@
 <?php
 
 return [
+    'whatsapp' => [
+        'gateway_url' => env('WHATSAPP_GATEWAY_URL', 'http://localhost:3000'),
+        'phone' => env('WHATSAPP_PHONE', '6281248851951'),
+        'device_id' => env('WHATSAPP_DEVICE_ID'),
+        'webhook_secret' => env('WHATSAPP_WEBHOOK_SECRET'),
+        'actor_email' => env('WHATSAPP_ORDER_ACTOR_EMAIL'),
+    ],
 
     /*
     |--------------------------------------------------------------------------

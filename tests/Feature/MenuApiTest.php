@@ -7,24 +7,43 @@ use App\Models\Role;
 use App\Models\User;
 use App\RoleCode;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class MenuApiTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_menu_codes_are_generated_when_omitted(): void
+    {
+        $owner = $this->userWithRole(RoleCode::OwnerAdmin);
+        $codes = [];
+
+        foreach (['Nasi Liwet', 'Ayam Goreng'] as $name) {
+            $response = $this->actingAs($owner)->postJson('/api/v1/menus', ['name' => $name]);
+            $response->assertCreated();
+            $code = $response->json('data.code');
+
+            $this->assertMatchesRegularExpression('/^MNU[0-9]{3}$/', $code);
+            $this->assertDatabaseHas('menus', ['name' => $name, 'code' => $code]);
+            $codes[] = $code;
+        }
+
+        $this->assertNotSame($codes[0], $codes[1]);
+    }
+
     public function test_owner_can_create_update_and_deactivate_menu(): void
     {
         $owner = $this->userWithRole(RoleCode::OwnerAdmin);
 
         $createResponse = $this->actingAs($owner)->postJson('/api/v1/menus', [
-            'code' => ' geprek-01 ',
+            'code' => ' mnu101 ',
             'name' => ' Ayam Geprek ',
         ]);
 
         $createResponse
             ->assertCreated()
-            ->assertJsonPath('data.code', 'GEPREK-01')
+            ->assertJsonPath('data.code', 'MNU101')
             ->assertJsonPath('data.name', 'Ayam Geprek')
             ->assertJsonPath('data.active', true);
 
@@ -39,7 +58,7 @@ class MenuApiTest extends TestCase
 
         $this->assertDatabaseHas('menus', [
             'id' => $menuId,
-            'code' => 'GEPREK-01',
+            'code' => 'MNU101',
             'active' => false,
         ]);
     }
@@ -55,11 +74,11 @@ class MenuApiTest extends TestCase
             ->assertJsonPath('data.0.id', $menu->id);
 
         $this->actingAs($clerk)->postJson('/api/v1/menus', [
-            'code' => 'NEW-MENU',
+            'code' => 'MNU103',
             'name' => 'Menu Baru',
         ])->assertForbidden();
 
-        $this->assertDatabaseMissing('menus', ['code' => 'NEW-MENU']);
+        $this->assertDatabaseMissing('menus', ['code' => 'MNU103']);
     }
 
     public function test_menu_list_supports_search_active_filter_and_bounded_pagination(): void
@@ -82,12 +101,21 @@ class MenuApiTest extends TestCase
         Menu::factory()->create(['name' => 'Ayam Geprek', 'active' => true]);
 
         $this->actingAs($owner)->postJson('/api/v1/menus', [
-            'code' => 'GEPREK-02',
+            'code' => 'MNU102',
             'name' => ' ayam geprek ',
             'active' => true,
         ])->assertUnprocessable()->assertJsonValidationErrors('name');
 
         $this->assertDatabaseCount('menus', 1);
+    }
+
+    public function test_menu_code_limit_returns_a_validation_error(): void
+    {
+        $owner = $this->userWithRole(RoleCode::OwnerAdmin);
+        DB::statement("SELECT setval('menus_code_sequence', 999, true)");
+
+        $this->actingAs($owner)->postJson('/api/v1/menus', ['name' => 'Batas Kode'])
+            ->assertUnprocessable()->assertJsonPath('message', 'Nomor kode sudah mencapai batas 999.');
     }
 
     private function userWithRole(RoleCode $roleCode): User

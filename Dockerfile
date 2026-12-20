@@ -3,10 +3,10 @@ FROM php:8.4-cli-alpine
 RUN apk add --no-cache \
         git \
         icu-dev \
-        sqlite-dev \
+        postgresql-dev \
         oniguruma-dev \
         unzip \
-    && docker-php-ext-install intl mbstring pdo_sqlite
+    && docker-php-ext-install intl mbstring pdo_pgsql
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 

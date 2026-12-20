@@ -26,7 +26,7 @@ class StoreMenuRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'code' => ['required', 'string', 'max:40', 'alpha_dash:ascii', Rule::unique('menus', 'code')],
+            'code' => ['nullable', 'string', 'regex:/^[A-Z]{1,3}[0-9]{0,3}$/', Rule::unique('menus', 'code')],
             'name' => ['required', 'string', 'max:120'],
             'active' => ['sometimes', 'boolean'],
         ];
@@ -55,8 +55,12 @@ class StoreMenuRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        if (! $this->filled('code')) {
+            $this->offsetUnset('code');
+        } else {
+            $this->merge(['code' => strtoupper(trim($this->string('code')->toString()))]);
+        }
         $this->merge([
-            'code' => strtoupper(trim($this->string('code')->toString())),
             'name' => trim($this->string('name')->toString()),
         ]);
     }

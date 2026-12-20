@@ -1,62 +1,2688 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useCallback } from 'react';
+import { api } from './lib/api';
+
+// Ultra-sharp SVG Icon System
+const Icons = {
+    Dashboard: (props) => (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+            <rect width="7" height="9" x="3" y="3" rx="1.5" />
+            <rect width="7" height="5" x="14" y="3" rx="1.5" />
+            <rect width="7" height="9" x="14" y="12" rx="1.5" />
+            <rect width="7" height="5" x="3" y="16" rx="1.5" />
+        </svg>
+    ),
+    Orders: (props) => (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+            <circle cx="8" cy="21" r="1" />
+            <circle cx="19" cy="21" r="1" />
+            <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
+        </svg>
+    ),
+    Kitchen: (props) => (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+            <path d="M6 13.87A4 4 0 0 1 7.41 6a5.11 5.11 0 0 1 1.05-1.54 5 5 0 0 1 7.08 0A5.11 5.11 0 0 1 16.59 6 4 4 0 0 1 18 13.87V21H6Z" />
+            <line x1="6" x2="18" y1="17" y2="17" />
+        </svg>
+    ),
+    Catering: (props) => (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+            <path d="M16 2v4M8 2v4M3 10h18" />
+            <rect width="18" height="18" x="3" y="4" rx="2" />
+            <path d="m9 16 2 2 4-4" />
+        </svg>
+    ),
+    Inventory: (props) => (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+            <path d="m7.5 4.27 9 5.15M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
+            <path d="m3.3 7 8.7 5 8.7-5M12 22V12" />
+        </svg>
+    ),
+    Recipes: (props) => (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+            <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z" />
+            <path d="M6 6h10M6 10h10" />
+        </svg>
+    ),
+    Reports: (props) => (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+            <line x1="18" x2="18" y1="20" y2="10" />
+            <line x1="12" x2="12" y1="20" y2="4" />
+            <line x1="6" x2="6" y1="20" y2="14" />
+        </svg>
+    ),
+    Search: (props) => (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+        </svg>
+    ),
+    Plus: (props) => (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+            <path d="M5 12h14M12 5v14" />
+        </svg>
+    ),
+    Check: (props) => (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+            <path d="M20 6 9 17l-5-5" />
+        </svg>
+    ),
+    AlertTriangle: (props) => (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+            <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+            <line x1="12" x2="12" y1="9" y2="13" />
+            <line x1="12" x2="12.01" y1="17" y2="17" />
+        </svg>
+    ),
+    Clock: (props) => (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+            <circle cx="12" cy="12" r="10" />
+            <polyline points="12 6 12 12 16 14" />
+        </svg>
+    ),
+    TrendingUp: (props) => (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+            <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
+            <polyline points="16 7 22 7 22 13" />
+        </svg>
+    ),
+    Bell: (props) => (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+            <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+            <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+        </svg>
+    ),
+    Refresh: (props) => (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+            <path d="M3 3v5h5" />
+            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+            <path d="M16 21h5v-5" />
+        </svg>
+    ),
+    User: (props) => (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+            <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+            <circle cx="12" cy="7" r="4" />
+        </svg>
+    ),
+    Restaurant: (props) => (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+            <path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2" />
+            <path d="M7 2v20" />
+            <path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" />
+        </svg>
+    ),
+    Moon: (props) => (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+        </svg>
+    ),
+    Sun: (props) => (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+        </svg>
+    ),
+    WhatsApp: (props) => (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+            <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+        </svg>
+    ),
+    Send: (props) => (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+            <line x1="22" y1="2" x2="11" y2="13" />
+            <polygon points="22 2 15 22 11 13 2 9 22 2" />
+        </svg>
+    ),
+};
 
 const nav = [
-    ['summary', '▦', 'Ringkasan'], ['orders', '🛒', 'Pesanan'], ['kitchen', '♨', 'Dapur'],
-    ['catering', '⌒', 'Katering'], ['inventory', '▣', 'Bahan baku'], ['recipes', '▤', 'Menu & resep'], ['reports', '▥', 'Laporan'],
+    ['summary', Icons.Dashboard, 'Ringkasan'],
+    ['orders', Icons.Orders, 'Pesanan'],
+    ['kitchen', Icons.Kitchen, 'Dapur (KDS)'],
+    ['whatsapp', Icons.WhatsApp, 'WhatsApp Warung'],
+    ['catering', Icons.Catering, 'Katering'],
+    ['inventory', Icons.Inventory, 'Bahan Baku'],
+    ['recipes', Icons.Recipes, 'Menu & Resep'],
+    ['reports', Icons.Reports, 'Laporan'],
 ];
-const rupiah = (value) => `Rp ${value.toLocaleString('id-ID')}`;
+
+const rupiah = (value) => `Rp ${Number(value || 0).toLocaleString('id-ID')}`;
 const go = (page) => { window.location.hash = page; };
 
-function Button({ children, light = false, onClick }) {
-    return <button className={`btn ${light ? 'light' : ''}`} onClick={onClick} type="button">{children}</button>;
-}
-function Badge({ children, tone = 'mint' }) { return <span className={`badge ${tone}`}>{children}</span>; }
-function Search({ onChange, text = 'Cari...', value = '' }) { return <label className="search"><span>⌕</span><input onChange={(e) => onChange?.(e.target.value)} placeholder={text} value={value} /></label>; }
-function Tabs({ options, setValue, value }) { return <div className="tabs">{options.map((x) => <button className={x === value ? 'active' : ''} key={x} onClick={() => setValue(x)} type="button">{x}</button>)}</div>; }
-function Heading({ action, eyebrow = 'DATA CONTOH', subtitle, title }) { return <header className="heading"><div><small>{eyebrow}</small><h1>{title}</h1>{subtitle && <p>{subtitle}</p>}</div>{action}</header>; }
-function Stat({ detail, icon, label, tone = '', value }) { return <article className="stat"><div><small>{label}</small><strong>{value}</strong><span>{detail}</span></div><i className={tone}>{icon}</i></article>; }
-function Stats({ children }) { return <div className="stats">{children}</div>; }
-function Panel({ children, className = '' }) { return <section className={`panel ${className}`}>{children}</section>; }
+/** Round a quantity to at most 3 decimals to hide floating-point noise (e.g. 50.0999999 → 50.1). */
+const formatQty = (value) => Math.round(Number(value || 0) * 1000) / 1000;
 
-function Layout({ page, setOpen, children }) {
+function formatTime(isoStr) {
+    if (!isoStr) return '-';
+    try {
+        const d = new Date(isoStr);
+        return d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+    } catch {
+        return isoStr;
+    }
+}
+
+function formatDate(isoStr) {
+    if (!isoStr) return '-';
+    try {
+        const d = new Date(isoStr);
+        return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    } catch {
+        return isoStr;
+    }
+}
+
+function getStatusBadge(status) {
+    switch (status) {
+        case 'DRAFT': return { label: 'Draft', tone: 'gray' };
+        case 'CONFIRMED': return { label: 'Menunggu', tone: 'yellow' };
+        case 'IN_PREPARATION': return { label: 'Dimasak', tone: 'blue' };
+        case 'PARTIALLY_FULFILLED': return { label: 'Sebagian', tone: 'yellow' };
+        case 'READY': return { label: 'Siap', tone: 'green' };
+        case 'HANDED_OVER': return { label: 'Selesai', tone: 'mint' };
+        case 'CANCELLED': return { label: 'Dibatalkan', tone: 'red' };
+        default: return { label: status || 'Unknown', tone: 'gray' };
+    }
+}
+
+function Button({ children, light = false, onClick, disabled = false, type = 'button', className = '', style, ...props }) {
+    return (
+        <button
+            {...props}
+            className={`btn ${light ? 'light' : ''} ${className}`}
+            onClick={onClick}
+            disabled={disabled}
+            type={type}
+            style={style}
+        >
+            {children}
+        </button>
+    );
+}
+
+function Badge({ children, tone = 'mint' }) {
+    return (
+        <span className={`badge ${tone}`}>
+            <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'currentColor', opacity: 0.8 }} />
+            {children}
+        </span>
+    );
+}
+
+function Search({ onChange, text = 'Cari...', value = '' }) {
+    return (
+        <label className="search">
+            <Icons.Search style={{ width: 17, height: 17, color: 'var(--slate-400)', flexShrink: 0 }} />
+            <input
+                aria-label={text}
+                onChange={(e) => onChange?.(e.target.value)}
+                placeholder={text}
+                value={value}
+            />
+        </label>
+    );
+}
+
+function Tabs({ options, setValue, value }) {
+    return (
+        <div className="tabs">
+            {options.map((x) => (
+                <button
+                    className={x === value ? 'active' : ''}
+                    key={x}
+                    onClick={() => setValue(x)}
+                    type="button"
+                >
+                    {x}
+                </button>
+            ))}
+        </div>
+    );
+}
+
+function Heading({ action, eyebrow, subtitle, title }) {
+    return (
+        <header className="heading">
+            <div>
+                {eyebrow && <small>{eyebrow}</small>}
+                <h1>{title}</h1>
+                {subtitle && <p>{subtitle}</p>}
+            </div>
+            {action}
+        </header>
+    );
+}
+
+function Stat({ detail, icon, label, tone = '', value, trend = '' }) {
+    return (
+        <article className="stat">
+            <div>
+                <small>{label}</small>
+                <strong>{value}</strong>
+                {trend ? (
+                    <span style={{ color: 'var(--primary-700)', fontWeight: 600 }}>
+                        <Icons.TrendingUp style={{ width: 14, height: 14 }} /> {trend}
+                    </span>
+                ) : (
+                    detail && <span>{detail}</span>
+                )}
+            </div>
+            <div className={`stat-icon ${tone}`}>
+                {icon}
+            </div>
+        </article>
+    );
+}
+
+function Stats({ children }) {
+    return <div className="stats">{children}</div>;
+}
+
+function Panel({ children, className = '', style }) {
+    return <section className={`panel ${className}`} style={style}>{children}</section>;
+}
+
+// Modal Component with Escape Keyboard Support (R-32)
+function Modal({ title, onClose, children, wide = false }) {
+    useEffect(() => {
+        const onKeyDown = (e) => {
+            if (e.key === 'Escape') onClose?.();
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [onClose]);
+
+    return (
+        <div className="modal-overlay" onClick={onClose} role="dialog" aria-modal="true">
+            <div className={`modal-card ${wide ? 'wide' : ''}`} onClick={(e) => e.stopPropagation()}>
+                <div className="modal-header">
+                    <h2>{title}</h2>
+                    <button className="modal-close" onClick={onClose} type="button" aria-label="Tutup modal">×</button>
+                </div>
+                <div className="modal-body">{children}</div>
+            </div>
+        </div>
+    );
+}
+
+// Toast System
+function ToastContainer({ toasts }) {
+    if (!toasts.length) return null;
+    return (
+        <div className="toast-container">
+            {toasts.map((t) => (
+                <div key={t.id} className={`toast ${t.type === 'error' ? 'error' : ''}`}>
+                    {t.type === 'error' ? (
+                        <Icons.AlertTriangle style={{ width: 18, height: 18 }} />
+                    ) : (
+                        <Icons.Check style={{ width: 18, height: 18 }} />
+                    )}
+                    <span>{t.message}</span>
+                </div>
+            ))}
+        </div>
+    );
+}
+
+// Layout with Modern Topbar & Sidebar
+function Layout({ page, user, onSwitchUser, onLogout, children }) {
     const [open, setSidebar] = useState(false);
-    useEffect(() => setOpen?.(setSidebar), [setOpen]);
-    return <div className="shell"><aside className={`sidebar ${open ? 'open' : ''}`}><button className="close" onClick={() => setSidebar(false)} type="button">×</button><button className="brand" onClick={() => go('summary')} type="button"><b>×</b> Silih Asih ERP</button><nav>{nav.map(([id, icon, label]) => <button className={(page === 'new-order' ? 'orders' : page) === id ? 'active' : ''} key={id} onClick={() => { go(id); setSidebar(false); }} type="button"><i>{icon}</i>{label}</button>)}</nav><footer><b>♙</b><span>Budi Santoso<small>Pemilik</small></span></footer></aside>{open && <button className="backdrop" onClick={() => setSidebar(false)} type="button" />}<div className="main"><div className="topbar"><button className="hamburger" onClick={() => setSidebar(true)} type="button">☰</button><span>⌕</span><p>Cari menu, pesanan, atau bahan...</p><button type="button">♧</button><b>♙</b></div><main>{children}</main></div></div>;
+    const [showSwitcher, setShowSwitcher] = useState(false);
+    const [searchVal, setSearchVal] = useState('');
+    const [theme, setTheme] = useState(() => {
+        if (typeof window !== 'undefined') {
+            return localStorage.getItem('silih_theme') || 'light';
+        }
+        return 'light';
+    });
+
+    useEffect(() => {
+        document.documentElement.setAttribute('data-theme', theme);
+        localStorage.setItem('silih_theme', theme);
+    }, [theme]);
+
+    useEffect(() => {
+        const onKeyDown = (e) => {
+            if (e.key === 'Escape') {
+                setSidebar(false);
+            }
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+                e.preventDefault();
+                document.getElementById('topbar-global-search')?.focus();
+            }
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, []);
+
+    const toggleTheme = () => {
+        setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+    };
+
+    const roleName = user?.roles?.[0]?.name || 'Petugas ERP';
+    const userName = user?.name || 'Budi Santoso';
+    const initials = userName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase();
+
+    return (
+        <div className="shell">
+            <aside id="main-sidebar" className={`sidebar ${open ? 'open' : ''}`}>
+                <button
+                    className="close"
+                    onClick={() => setSidebar(false)}
+                    aria-label="Tutup navigasi"
+                    type="button"
+                >
+                    ×
+                </button>
+
+                <button className="brand" onClick={() => go('summary')} type="button">
+                    <div className="brand-icon">
+                        <Icons.Restaurant style={{ width: 22, height: 22 }} />
+                    </div>
+                    <div className="brand-info">
+                        <span className="brand-title">Silih Asih ERP</span>
+                        <span className="brand-subtitle">Sistem Restoran & Katering</span>
+                    </div>
+                </button>
+
+                <nav aria-label="Navigasi utama">
+                    {nav.map(([id, IconComponent, label]) => {
+                        const isActive = (page === 'new-order' ? 'orders' : page) === id;
+                        return (
+                            <button
+                                className={isActive ? 'active' : ''}
+                                aria-current={isActive ? 'page' : undefined}
+                                key={id}
+                                onClick={() => { go(id); setSidebar(false); }}
+                                type="button"
+                            >
+                                <IconComponent />
+                                <span>{label}</span>
+                            </button>
+                        );
+                    })}
+                </nav>
+
+                <footer>
+                    <button
+                        className="user-profile-button"
+                        onClick={() => setShowSwitcher(true)}
+                        title="Klik untuk berganti akun / peran akses"
+                        type="button"
+                    >
+                        <div className="user-avatar">{initials}</div>
+                        <div className="user-details">
+                            <span className="user-name">{userName}</span>
+                            <span className="user-role">{roleName}</span>
+                        </div>
+                        <span style={{ fontSize: 13, color: '#94a3b8' }}>▾</span>
+                    </button>
+                </footer>
+            </aside>
+
+            {open && <button className="backdrop" aria-label="Tutup navigasi" onClick={() => setSidebar(false)} type="button" />}
+
+            <div className="main">
+                <header className="topbar">
+                    <button className="hamburger" aria-label="Buka navigasi" aria-expanded={open} aria-controls="main-sidebar" onClick={() => setSidebar(true)} type="button">☰</button>
+
+                    <div className="topbar-search">
+                        <Icons.Search style={{ width: 17, height: 17, color: 'var(--slate-400)' }} />
+                        <input
+                            id="topbar-global-search"
+                            aria-label="Cari pesanan"
+                            onChange={(e) => setSearchVal(e.target.value)}
+                            onKeyDown={(e) => {
+                                if (e.key === 'Enter' && searchVal.trim()) {
+                                    go('orders');
+                                }
+                            }}
+                            placeholder="Cari menu, pesanan, meja... (Tekan Enter)"
+                            value={searchVal}
+                        />
+                        <kbd onClick={() => document.getElementById('topbar-global-search')?.focus()} style={{ cursor: 'pointer' }} title="Klik atau tekan Ctrl+K untuk mencari">Ctrl K</kbd>
+                    </div>
+
+                    <div className="topbar-actions">
+                        <div className="live-pill">
+                            <span className="live-dot" />
+                            <span>Live Operasional</span>
+                        </div>
+
+                        <button
+                            className="theme-toggle-btn"
+                            onClick={toggleTheme}
+                            style={{
+                                width: 38,
+                                height: 38,
+                                borderRadius: '50%',
+                                background: 'var(--slate-100)',
+                                border: '1px solid var(--border-subtle)',
+                                color: 'var(--text-secondary)',
+                                display: 'grid',
+                                placeItems: 'center',
+                                cursor: 'pointer',
+                            }}
+                            title={`Beralih ke mode ${theme === 'dark' ? 'terang' : 'gelap'}`}
+                            type="button"
+                        >
+                            {theme === 'dark' ? (
+                                <Icons.Sun style={{ width: 18, height: 18, color: '#f59e0b' }} />
+                            ) : (
+                                <Icons.Moon style={{ width: 18, height: 18 }} />
+                            )}
+                        </button>
+
+                        <Button onClick={() => go('new-order')} style={{ padding: '8px 14px', fontSize: 13 }}>
+                            <Icons.Plus style={{ width: 16, height: 16 }} />
+                            <span>Pesanan Baru</span>
+                        </Button>
+
+                        <button
+                            onClick={() => setShowSwitcher(true)}
+                            style={{
+                                width: 38,
+                                height: 38,
+                                borderRadius: '50%',
+                                background: 'var(--primary-100)',
+                                border: '1px solid var(--primary-300)',
+                                color: 'var(--primary-800)',
+                                display: 'grid',
+                                placeItems: 'center',
+                                fontWeight: 700,
+                                fontSize: 13,
+                                cursor: 'pointer',
+                            }}
+                            title="Akun Pengguna"
+                            type="button"
+                        >
+                            {initials}
+                        </button>
+                    </div>
+                </header>
+
+                <main>{children}</main>
+            </div>
+
+            {showSwitcher && (
+                <UserSwitcherModal
+                    currentEmail={user?.email}
+                    onClose={() => setShowSwitcher(false)}
+                    onLogout={onLogout}
+                    onSwitch={onSwitchUser}
+                />
+            )}
+        </div>
+    );
 }
 
-const liveOrders = [
-    ['#ORD-8421', 'Meja 4 - Rian', '2x Nasi Ayam Bakar, 1x Es Teh Manis', '10:14', 'Menunggu', 'yellow'],
-    ['#ORD-8420', 'Meja 2 - Siska', '1x Soto Bandung, 1x Es Jeruk', '10:08', 'Dimasak', 'blue'],
-    ['#ORD-8419', 'Takeaway - Dika', '3x Nasi Goreng Spesial', '09:55', 'Siap', 'green'],
-];
-function OrderTable({ rows = liveOrders }) { return <div className="table-wrap"><table><thead><tr><th>No. Pesanan</th><th>Pelanggan / Meja</th><th>Menu</th><th>Waktu</th><th>Status</th><th>Aksi</th></tr></thead><tbody>{rows.map((r) => <tr key={r[0]}><td className="id">{r[0]}</td><td>{r[1]}</td><td>{r[2]}</td><td>{r[3]}</td><td><Badge tone={r[5]}>{r[4]}</Badge></td><td><button className="detail" type="button">Detail</button></td></tr>)}</tbody></table></div>; }
-function Summary() { const [filter, setFilter] = useState('Semua'); const rows = filter === 'Semua' ? liveOrders : liveOrders.filter((r) => r[4] === filter); return <><Heading action={<Button onClick={() => go('new-order')}>＋ Pesanan baru</Button>} eyebrow="OPERASIONAL HARI INI · 18 OKTOBER 2023" title="Ringkasan Operasional" /><Stats><Stat detail="Memerlukan pemrosesan dapur" icon="🛒" label="Pesanan aktif" value="12" /><Stat detail="150 porsi terjadwal" icon="⌒" label="Katering hari ini" value="3" /><Stat detail="Stok di bawah batas minimum" icon="△" label="Bahan perlu dibeli" tone="red" value="4" /></Stats><div className="overview"><Panel><div className="panel-head"><h2>Daftar Pesanan Aktif</h2><Tabs options={['Semua', 'Menunggu', 'Dimasak', 'Siap']} setValue={setFilter} value={filter} /></div><OrderTable rows={rows} /></Panel><div className="side-stack"><Panel className="attention"><div className="panel-head"><h2>ⓘ Perlu diperhatikan</h2><Badge tone="red">Stok Kritis</Badge></div><p>Bahan baku di bawah batas minimum operasional harian.</p>{[['Ayam potong', '2 kg tersisa', 'Defisit 3 kg'], ['Beras', '10 kg tersisa', 'Defisit 15 kg']].map((x) => <div className="stock" key={x[0]}><span><b>{x[0]}</b><small>Minimum operasional</small></span><span><b>{x[1]}</b><small>{x[2]}</small></span></div>)}<Button light onClick={() => go('inventory')}>▣ Buka bahan baku</Button></Panel><div className="next-event"><Badge>KATERING TERDEKAT</Badge><h3>Himpunan Mahasiswa</h3><p>50 porsi Nasi Kotak Ayam Bakar</p><small>◷ Siap jam 12:00</small></div></div></div></>; }
+// User Switcher Modal for Demo / RBAC testing
+function UserSwitcherModal({ currentEmail, onClose, onSwitch, onLogout }) {
+    const demoUsers = [
+        { email: 'admin@silihasih.com', name: 'Budi Santoso', role: 'Owner / Admin', badge: 'Full Akses' },
+        { email: 'kasir@silihasih.com', name: 'Siti Rahma', role: 'Kasir (Order Clerk)', badge: 'Input & Serah Pesanan' },
+        { email: 'dapur@silihasih.com', name: 'Chef Joko', role: 'Dapur (Kitchen KDS)', badge: 'Antrean & Masak' },
+        { email: 'gudang@silihasih.com', name: 'Rian Logistik', role: 'Persediaan (Inventory)', badge: 'Stok & Penerimaan' },
+    ];
 
-const allOrders = [
-    ['#ORD-9482', 'Meja 04 · Bpk. Rizki', '2x Nasi Liwet Komplit, 1x Es Teh Manis', '11:42', 'Dimasak', 'green'],
-    ['#ORD-9481', 'Fakultas Teknik UI · Ibu Siska', '50x Nasi Kotak Ayam Bakar', '11:15', 'Siap', 'green'],
-    ['#ORD-9480', 'Meja 12 · Sdr. Dimas', '1x Soto Bandung, 1x Es Jeruk', '10:50', 'Selesai', 'gray'],
-    ['#ORD-9479', 'Meja 02 · Ibu Ani', '3x Geprek Siliwangi, 3x Teh Botol', '10:35', 'Dibatalkan', 'red'],
-    ['#ORD-9478', 'Rektorat Kampus · Dr. Hartono', '25x Prasmanan Rapat Senat', '09:10', 'Selesai', 'gray'],
-];
-function Orders() { const [q, setQ] = useState(''); const [type, setType] = useState('Semua'); const rows = allOrders.filter((r) => r.join(' ').toLowerCase().includes(q.toLowerCase())); return <><Heading action={<Button onClick={() => go('new-order')}>⊕ Pesanan Baru</Button>} eyebrow="MANAJEMEN OPERASIONAL · DATA CONTOH" title="Daftar Pesanan" /><Stats><Stat detail="↗ +12%" icon="🛒" label="Total Pesanan Hari Ini" value="48" /><Stat detail="Antrean aktif dapur" icon="♨" label="Sedang Dimasak" value="8" /><Stat detail="Menunggu diantar" icon="⌒" label="Siap Disajikan" value="5" /><Stat detail="↗ +8%" icon="▣" label="Pendapatan Harian" value="Rp 4.250K" /></Stats><Panel className="filters"><Search onChange={setQ} text="Cari No. Pesanan, Pelanggan, atau Menu..." value={q} /><Tabs options={['Semua', 'Langsung', 'Katering']} setValue={setType} value={type} /><input type="date" defaultValue="2023-10-25" /><div className="filter-pills">Status: {['Semua (48)', 'Menunggu (4)', 'Dimasak (8)', 'Siap (5)', 'Selesai (29)', 'Dibatalkan (2)'].map((x) => <Badge key={x}>{x}</Badge>)}</div></Panel><Panel className="table-panel"><OrderTable rows={rows} /><div className="pagination"><span>Menampilkan 1-{rows.length} dari 48 pesanan</span><span><button>‹</button><button className="active">1</button><button>2</button><button>3</button><button>›</button></span></div></Panel></>; }
+    return (
+        <Modal onClose={onClose} title="Ganti Pengguna & Hak Akses">
+            <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '14px' }}>
+                Pilih akun pengguna untuk menguji sistem dari sudut pandang peran yang berbeda secara langsung:
+            </p>
+            <div style={{ display: 'grid', gap: '10px' }}>
+                {demoUsers.map((u) => {
+                    const isCurrent = u.email === currentEmail;
+                    return (
+                        <button
+                            key={u.email}
+                            onClick={() => { onSwitch(u.email); onClose(); }}
+                            style={{
+                                border: isCurrent ? '2px solid var(--primary-600)' : '1px solid var(--border-subtle)',
+                                background: isCurrent ? 'var(--primary-50)' : '#fff',
+                                padding: '14px 16px',
+                                borderRadius: '12px',
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                alignItems: 'center',
+                                textAlign: 'left',
+                                cursor: 'pointer',
+                                transition: 'all 0.15s ease',
+                            }}
+                            type="button"
+                        >
+                            <div>
+                                <b style={{ color: isCurrent ? 'var(--primary-800)' : 'var(--text-primary)', fontSize: 15 }}>{u.name}</b>
+                                <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{u.role} · {u.email}</div>
+                            </div>
+                            <Badge tone={isCurrent ? 'green' : 'gray'}>{isCurrent ? 'Sedang Aktif' : u.badge}</Badge>
+                        </button>
+                    );
+                })}
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '10px' }}>
+                <Button light onClick={() => { onLogout(); onClose(); }}>Logout</Button>
+                <Button onClick={onClose}>Tutup</Button>
+            </div>
+        </Modal>
+    );
+}
 
-const startBoard = { Menunggu: [['#ORD-8421', 'Meja 04 - Budi S.', '8 m lalu', ['2x Nasi Goreng Spesial', '1x Es Teh Manis']], ['#ORD-8422', 'Aula Kampus A', '12 m lalu', ['30x Paket Nasi Box Ayam Bakar', '30x Air Mineral Botol']], ['#ORD-8425', 'Meja 12 - Siti Rahma', '3 m lalu', ['1x Soto Bandung Spesial', '1x Nasi Putih Hangat']]], Dimasak: [['#ORD-8419', 'Meja 08 - Pak Joko', 'Dimasak 5m', ['3x Ayam Goreng Lengkuas', '3x Sayur Asem']], ['#ORD-8418', 'Rapat Rektorat Lt. 3', 'Dimasak 15m', ['15x Prasmanan Mini', '15x Es Buah']]], Siap: [['#ORD-8415', 'Meja 02 - Dian P.', 'Siap disajikan', ['1x Mie Goreng Tradisional', '1x Teh Hangat']]] };
-function Kitchen() { const [board, setBoard] = useState(startBoard); const move = (from, card) => { const to = from === 'Menunggu' ? 'Dimasak' : 'Siap'; setBoard((b) => ({ ...b, [from]: b[from].filter((x) => x[0] !== card[0]), [to]: [...b[to], card] })); }; return <><div className="kds"><Badge>Sistem Tampilan Dapur (KDS)</Badge><span>● Live Sinkronisasi Aktif</span><Tabs options={['Semua Dapur', 'Station Utama', 'Katering']} setValue={() => {}} value="Semua Dapur" /></div><div className="kanban">{Object.entries(board).map(([status, cards]) => <section className={status.toLowerCase()} key={status}><header><h2>● {status} <Badge>{cards.length}</Badge></h2><small>{status === 'Menunggu' ? 'Antrian Masuk' : status === 'Dimasak' ? 'Proses Dapur' : 'Menunggu Saji'}</small></header>{cards.map((c) => <article className="ticket" key={c[0]}><div><span><small>{c[0]}</small><b>{c[1]}</b></span><Badge tone={status === 'Siap' ? 'green' : status === 'Dimasak' ? 'yellow' : 'red'}>{c[2]}</Badge></div><ul>{c[3].map((x) => <li key={x}>{x}<b>{x[0]}</b></li>)}</ul>{status !== 'Siap' ? <Button onClick={() => move(status, c)}>{status === 'Menunggu' ? '▷ Mulai Masak' : '✓ Tandai Siap'}</Button> : <p className="ready">Siap diantar / diambil</p>}</article>)}</section>)}</div></>; }
+// Order Detail Modal with Action Buttons
+function OrderDetailModal({ orderId, onClose, onRefresh, showToast }) {
+    const [order, setOrder] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [actionLoading, setActionLoading] = useState(false);
 
-const foods = [['Nasi Ayam Bakar', 28000, 14, '🍗', 'Utama'], ['Nasi Goreng Spesial', 25000, 22, '🍳', 'Utama'], ['Soto Bandung', 30000, 3, '🍲', 'Utama'], ['Es Teh Manis', 5000, 85, '🥤', 'Minuman'], ['Es Jeruk', 7000, 40, '🍊', 'Minuman'], ['Paket Katering', 45000, 30, '🍱', 'Katering']];
-function NewOrder() { const [kind, setKind] = useState('Makan di Tempat'); const [cart, setCart] = useState({}); const total = foods.reduce((s, f, i) => s + f[1] * (cart[i] || 0), 0); return <><div className="subbar"><Badge>DATA CONTOH</Badge><Tabs options={['Formulir Kasir', 'Antrean Aktif']} setValue={() => {}} value="Formulir Kasir" /></div><div className="entry"><div><Panel className="kind"><h2>Jenis Pesanan</h2><Tabs options={['Makan di Tempat', 'Takeaway', 'Katering']} setValue={setKind} value={kind} /></Panel><Search text="Cari menu berdasarkan nama atau bahan..." /><div className="food-grid">{foods.map((f, i) => <article className="food" key={f[0]}><div className="food-photo"><span>{f[3]}</span><Badge tone={f[2] < 5 ? 'red' : 'mint'}>Stok: {f[2]}</Badge></div><div><h3>{f[0]}</h3><b>{rupiah(f[1])}</b></div><p>Menu favorit Silih Asih dengan bahan pilihan...</p><footer><small>{f[2] < 5 ? 'Stok menipis' : 'Tersedia'}</small><span><button onClick={() => setCart({ ...cart, [i]: Math.max(0, (cart[i] || 0) - 1) })}>−</button>{cart[i] || 0}<button onClick={() => setCart({ ...cart, [i]: (cart[i] || 0) + 1 })}>＋</button></span></footer></article>)}</div></div><Panel className="receipt"><div className="panel-head"><h2>▤ Ringkasan Pesanan</h2><Badge>{kind}</Badge></div><label>Nomor Meja / Nama Pelanggan<input placeholder="Contoh: Meja 04 / Sdr. Rahmat" /></label><label>Catatan Pesanan<textarea placeholder="Contoh: Jangan terlalu pedas, kuah pisah..." /></label><div className="cart-lines">{Object.values(cart).some(Boolean) ? foods.map((f, i) => cart[i] ? <p key={f[0]}>{cart[i]}× {f[0]} <b>{rupiah(f[1] * cart[i])}</b></p> : null) : <p>Belum ada menu yang dipilih. Silakan tambah dari daftar sebelah kiri.</p>}</div><div className="totals"><p>Subtotal Item <b>{rupiah(total)}</b></p><p>Biaya Layanan / Pajak (10%) <b>{rupiah(total * .1)}</b></p><p>Total Sementara <b>{rupiah(total * 1.1)}</b></p></div><Button>✓ Simpan Pesanan</Button></Panel></div></>; }
+    const loadOrder = useCallback(async () => {
+        setLoading(true);
+        try {
+            const res = await api.orders.get(orderId);
+            setOrder(res.data);
+        } catch (err) {
+            showToast(err.message, 'error');
+        } finally {
+            setLoading(false);
+        }
+    }, [orderId, showToast]);
 
-const events = [['Perlu belanja', 'Hari Ini', 'Fakultas Teknik - Seminar Nasional', 200, 'red'], ['Bahan lengkap', 'Hari Ini', 'BEM Universitas - Rapat Pleno', 150, 'green'], ['Perlu belanja', 'Besok, 26 Okt', 'Dies Natalis Fakultas Ekonomi', 350, 'red'], ['Bahan lengkap', '28 Okt 2023', 'Pelepasan Wisuda Jurusan Arsitektur', 100, 'green']];
-function Catering() { const [selected, setSelected] = useState(events[0]); return <><Heading action={<Button>＋ Tambah katering</Button>} eyebrow="DATA CONTOH · MANAJEMEN KATERING & ACARA" title="Jadwal Katering" /><Stats><Stat detail="3 pesanan aktif hari ini" icon="⌒" label="Total Porsi Hari Ini" value="450" /><Stat detail="Kurang: Daging Sapi, Santan" icon="🛒" label="Status Bahan Baku" value="2 Perlu Belanja" /><Stat detail="Siap masuk tahap pengerjaan" icon="✓" label="Bahan Lengkap" value="6 Acara" /><Stat detail="Bulan ini (8 katering)" icon="▣" label="Estimasi Pendapatan" value="Rp 38.5 Jt" /></Stats><div className="catering"><div>{events.map((e) => <button className={`event ${e[4]} ${selected === e ? 'selected' : ''}`} key={e[2]} onClick={() => setSelected(e)}><div><Badge tone={e[4]}>{e[0]}</Badge><Badge>{e[1]}</Badge><b>{e[3]} Porsi</b></div><h3>{e[2]}</h3><p>Pemesan: Dr. Ir. H. Mulyadi, M.T.</p><footer>♨ Nasi Kotak Premium (Rendang, Ayam Goreng)<b>{e[4] === 'red' ? '△ Kurang bahan' : '✓ Siap masak'}</b></footer></button>)}</div><Panel className="event-detail"><div className="panel-head"><h2>{selected[2]}</h2><Badge tone={selected[4]}>{selected[0]}</Badge></div><div className="info-box"><span><small>Informasi Pemesan</small><b>Dr. Mulyadi</b><small>+62 812-3456-7890</small></span><span><small>Jadwal Pengiriman</small><b>{selected[1]}</b><small>Pukul 11:30 WIB</small></span></div><h3>Menu & Porsi ({selected[3]} Porsi)</h3>{['Nasi Putih Pulen', 'Rendang Daging Sapi', 'Sambal Goreng Kentang', 'Kerupuk & Buah'].map((x) => <p className="list-row" key={x}>{x}<b>{selected[3]} porsi</b></p>)}<h3>Kesiapan Bahan Baku</h3><p className="shortage">ⓘ Daging Sapi Has <b>Kurang 4.5 kg</b></p><p className="shortage">ⓘ Santan Kental <b>Kurang 2 Liter</b></p><p className="available">✓ Beras Premium <b>Stok Cukup</b></p><h3>Rencana Pengerjaan Dapur</h3><ol><li>Belanja Kekurangan Bahan</li><li>Persiapan & Bumbu Dasar</li><li>Proses Masak & Packing</li></ol><Button>🛒 Belanja Bahan</Button></Panel></div></>; }
+    useEffect(() => {
+        loadOrder();
+    }, [loadOrder]);
 
-const stock = [['BRS-001', 'Beras Premium', '10 kg', 'Kritis'], ['AYM-002', 'Daging Ayam Segar', '2 kg', 'Kritis'], ['MNY-003', 'Minyak Goreng', '18 L', 'Aman'], ['STN-004', 'Santan Kental', '6 L', 'Menipis'], ['GUL-005', 'Gula Pasir', '12 kg', 'Aman']];
-function Inventory() { return <><Heading action={<Button>＋ Catat Penerimaan</Button>} subtitle="Pantau stok fisik, alokasi pesanan, dan kebutuhan pembelian." title="Bahan Baku" /><Stats><Stat icon="▣" label="Total Bahan Aktif" value="42" /><Stat icon="△" label="Stok Kritis" tone="red" value="4" /><Stat icon="🛒" label="Dialokasikan" value="128 kg" /><Stat icon="✓" label="Penerimaan Hari Ini" value="6 item" /></Stats><Panel><div className="panel-head"><h2>Daftar Persediaan</h2><Search text="Cari bahan baku..." /></div><div className="table-wrap"><table><thead><tr><th>Kode</th><th>Nama Bahan</th><th>Stok Fisik</th><th>Status</th></tr></thead><tbody>{stock.map((x) => <tr key={x[0]}><td className="id">{x[0]}</td><td><b>{x[1]}</b></td><td>{x[2]}</td><td><Badge tone={x[3] === 'Aman' ? 'green' : x[3] === 'Kritis' ? 'red' : 'yellow'}>{x[3]}</Badge></td></tr>)}</tbody></table></div></Panel></>; }
+    const handleConfirm = async () => {
+        setActionLoading(true);
+        try {
+            await api.orders.confirm(order.id, order.lock_version, true);
+            showToast('Pesanan berhasil dikonfirmasi & bahan dialokasikan!');
+            await loadOrder();
+            onRefresh?.();
+        } catch (err) {
+            showToast(err.message, 'error');
+        } finally {
+            setActionLoading(false);
+        }
+    };
 
-const menus = [['🍛', 'Nasi Campur Silih Asih', 'Utama', 'Rp 28.000'], ['🍲', 'Soto Bandung Kuah Bening', 'Utama', 'Rp 25.000'], ['🥤', 'Es Teh Manis Melati', 'Minuman', 'Rp 5.000'], ['🥟', 'Tahu Goreng Crispy', 'Camilan', 'Rp 12.000']];
-function Recipes() { const [sel, setSel] = useState(menus[0]); return <><Heading action={<Button>⊕ Tambah Menu / Resep Baru</Button>} subtitle="Kelola daftar hidangan, harga jual, status ketersediaan, serta takaran resep bahan baku." title="Manajemen Menu & Komposisi Resep" /><div className="policy"><b>ⓘ</b><span><h3>Kebijakan Riwayat Resep & Pesanan</h3><p>Perubahan komposisi resep tidak akan mengubah riwayat pesanan yang sudah diproses. Kalkulasi HPP mengikuti versi terbaru.</p></span></div><div className="recipes"><section><div className="panel-head"><h2>Daftar Hidangan & Ketersediaan</h2><Search text="Cari menu..." /></div><Panel className="menu-list">{menus.map((m, i) => <button className={sel === m ? 'selected' : ''} key={m[1]} onClick={() => setSel(m)}><i>{m[0]}</i><span><b>{m[1]}</b><small>{m[3]} · Resep: 1 Porsi</small></span><Badge>{m[2]}</Badge><em className={i < 3 ? 'on' : ''} /></button>)}</Panel></section><section><h2>Formulir Resep: {sel[1]}</h2><Panel className="recipe-form"><div className="yield"><label>Hasil Resep<input defaultValue="1" /></label><label>Tipe Takaran<select><option>Per Porsi</option></select></label></div><h3>Komposisi Bahan Baku <button>＋ Tambah Bahan</button></h3>{[['Beras Wangi', '150 gram'], ['Daging Ayam Fillet', '100 gram'], ['Minyak Goreng', '20 ml'], ['Bumbu Dasar Putih', '30 gram']].map((x) => <p className="ingredient" key={x[0]}>{x[0]}<input defaultValue={x[1].split(' ')[0]} /><small>{x[1].split(' ')[1]}</small><b>×</b></p>)}<p className="cost">Estimasi HPP Bahan / Porsi <b>Rp 11.450</b></p><Button>Simpan Perubahan Resep</Button></Panel></section></div></>; }
+    const handleCancel = async () => {
+        const reason = window.prompt('Masukkan alasan pembatalan pesanan:');
+        if (reason === null) return;
+        setActionLoading(true);
+        try {
+            await api.orders.cancel(order.id, order.lock_version, reason);
+            showToast('Pesanan berhasil dibatalkan.');
+            await loadOrder();
+            onRefresh?.();
+        } catch (err) {
+            showToast(err.message, 'error');
+        } finally {
+            setActionLoading(false);
+        }
+    };
 
-function Reports() { return <><Heading action={<Button>⇩ Ekspor Laporan</Button>} eyebrow="DATA CONTOH · PERIODE 01-31 OKT 2023" title="Laporan Operasional" /><Stats><Stat detail="Total transaksi sukses" icon="✓" label="Pesanan Selesai" value="1,428" /><Stat detail="Dibatalkan sistem/pelanggan" icon="×" label="Pesanan Dibatalkan" tone="red" value="34" /><Stat detail="Pesanan langsung" icon="◷" label="Waktu Tunggu Rata-rata" value="12.4 menit" /><Stat detail="Tepat waktu pengiriman" icon="⌒" label="Kepatuhan Katering" value="98.2 %" /></Stats><div className="charts"><Panel><div className="panel-head"><h2>Bahan Baku Terpakai & Terbuang</h2><small>Akumulasi Bulanan</small></div>{[['Beras Premium', 90], ['Daging Ayam Segar', 84], ['Minyak Goreng', 92], ['Sayuran Segar', 79]].map((x) => <div className="bar" key={x[0]}><p><b>{x[0]}</b><span>Terpakai: {x[1] * 5} kg | Terbuang: 12 kg</span></p><i><b style={{ width: `${x[1]}%` }} /></i></div>)}</Panel><Panel className="distribution"><h2>Distribusi Layanan</h2><p>Perbandingan volume pesanan</p><div className="donut"><b>1,462<small>Total Order</small></b></div><footer>● Langsung (75%)　<span>● Katering (25%)</span></footer></Panel></div><Panel><div className="panel-head"><h2>Detail Transaksi Harian</h2><Search text="Cari transaksi..." /></div><OrderTable rows={allOrders} /></Panel></>; }
+    const handleStartProduction = async () => {
+        setActionLoading(true);
+        try {
+            await api.kitchen.start(order.id, order.lock_version);
+            showToast('Pengerjaan dapur dimulai!');
+            await loadOrder();
+            onRefresh?.();
+        } catch (err) {
+            showToast(err.message, 'error');
+        } finally {
+            setActionLoading(false);
+        }
+    };
 
-const pages = { summary: Summary, orders: Orders, kitchen: Kitchen, 'new-order': NewOrder, catering: Catering, inventory: Inventory, recipes: Recipes, reports: Reports };
-export default function DashboardApp() { const current = () => window.location.hash.slice(1) || 'summary'; const [page, setPage] = useState(current); useEffect(() => { const fn = () => setPage(current()); window.addEventListener('hashchange', fn); return () => window.removeEventListener('hashchange', fn); }, []); const Page = useMemo(() => pages[page] || Summary, [page]); return <Layout page={page}><Page /></Layout>; }
+    const handleReady = async () => {
+        setActionLoading(true);
+        try {
+            for (const item of (order.items || [])) {
+                const unfulfilled = Number(item.quantity) - Number(item.fulfilled_quantity || 0);
+                if (unfulfilled > 0) {
+                    await api.kitchen.fulfillment(order.id, {
+                        order_item_id: item.id,
+                        quantity: unfulfilled,
+                    }, order.lock_version);
+                }
+            }
+            const updated = await api.orders.get(order.id);
+            await api.kitchen.ready(order.id, updated.data.lock_version);
+            showToast('Pesanan ditandai siap disajikan / diambil!');
+            await loadOrder();
+            onRefresh?.();
+        } catch (err) {
+            showToast(err.message, 'error');
+        } finally {
+            setActionLoading(false);
+        }
+    };
+
+    const handleHandOver = async () => {
+        setActionLoading(true);
+        try {
+            await api.kitchen.handOver(order.id, order.lock_version);
+            showToast('Pesanan berhasil diserahkan ke pelanggan!');
+            await loadOrder();
+            onRefresh?.();
+        } catch (err) {
+            showToast(err.message, 'error');
+        } finally {
+            setActionLoading(false);
+        }
+    };
+
+    if (loading || !order) {
+        return (
+            <Modal onClose={onClose} title="Detail Pesanan">
+                <p style={{ padding: 20, textAlign: 'center', color: 'var(--text-muted)' }}>Memuat data pesanan...</p>
+            </Modal>
+        );
+    }
+
+    const badge = getStatusBadge(order.order_status);
+    const totalAmount = (order.items || []).reduce(
+        (sum, item) => sum + (Number(item.quantity) * Number(item.unit_price || 0)),
+        0
+    );
+
+    return (
+        <Modal onClose={onClose} title={`Pesanan ${order.order_number}`} wide>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+                <div>
+                    <h3 style={{ margin: '0 0 4px', fontSize: 18 }}>{order.customer_name || 'Pelanggan Langsung'}</h3>
+                    <small style={{ color: 'var(--text-muted)' }}>
+                        Target: <b>{formatDate(order.target_at)}</b> · Tipe: <b>{order.order_type}</b>
+                    </small>
+                </div>
+                <div style={{ display: 'flex', gap: '8px' }}>
+                    <Badge tone={order.order_type === 'CATERING' ? 'yellow' : 'mint'}>{order.order_type}</Badge>
+                    <Badge tone={badge.tone}>{badge.label}</Badge>
+                </div>
+            </div>
+
+            {order.notes && (
+                <div style={{ background: '#f8faf9', padding: '14px', borderRadius: '10px', borderLeft: '4px solid var(--primary-600)' }}>
+                    <small style={{ color: 'var(--text-muted)', fontWeight: 600 }}>Catatan Khusus Pesanan:</small>
+                    <p style={{ margin: '4px 0 0', fontSize: '14px', color: 'var(--text-primary)' }}>{order.notes}</p>
+                </div>
+            )}
+
+            <div>
+                <h4 style={{ margin: '0 0 10px', fontSize: '15px' }}>Daftar Hidangan & Porsi</h4>
+                <div className="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Menu</th>
+                                <th>Jumlah</th>
+                                <th>Status Masak</th>
+                                <th>Harga Satuan</th>
+                                <th>Subtotal</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {(order.items || []).map((item) => (
+                                <tr key={item.id}>
+                                    <td><b>{item.menu_name_snapshot}</b></td>
+                                    <td>{item.quantity} porsi</td>
+                                    <td>
+                                        <Badge tone={item.fulfilled_quantity >= item.quantity ? 'green' : 'yellow'}>
+                                            {item.fulfilled_quantity || 0} / {item.quantity} Selesai
+                                        </Badge>
+                                    </td>
+                                    <td>{rupiah(item.unit_price)}</td>
+                                    <td><b>{rupiah(Number(item.quantity) * Number(item.unit_price || 0))}</b></td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+                <div style={{ textAlign: 'right', marginTop: '14px', fontSize: '16px' }}>
+                    Total Nilai Transaksi: <b style={{ color: 'var(--primary-700)', fontSize: 18 }}>{rupiah(totalAmount)}</b>
+                </div>
+            </div>
+
+            {order.allocations?.length > 0 && (
+                <div>
+                    <h4 style={{ margin: '0 0 10px', fontSize: '15px' }}>Bahan Baku Terkunci di Gudang</h4>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '10px' }}>
+                        {order.allocations.map((alloc) => (
+                            <div key={alloc.id} style={{ background: 'var(--slate-50)', padding: '12px', borderRadius: '10px', fontSize: '13px', border: '1px solid var(--border-subtle)' }}>
+                                <b style={{ display: 'block', marginBottom: 2 }}>{alloc.ingredient?.name || 'Bahan'}</b>
+                                <div style={{ color: 'var(--primary-700)', fontWeight: 600 }}>
+                                    {Number(alloc.allocated_quantity)} {alloc.ingredient?.base_unit?.code || ''}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            )}
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '16px', flexWrap: 'wrap' }}>
+                {order.order_status === 'DRAFT' && (
+                    <>
+                        <Button light disabled={actionLoading} onClick={handleCancel}>Batalkan</Button>
+                        <Button disabled={actionLoading} onClick={handleConfirm}>✓ Konfirmasi Pesanan</Button>
+                    </>
+                )}
+
+                {order.order_status === 'CONFIRMED' && (
+                    <>
+                        <Button light disabled={actionLoading} onClick={handleCancel}>Batalkan</Button>
+                        <Button disabled={actionLoading} onClick={handleStartProduction}>▷ Mulai Pengerjaan Dapur</Button>
+                    </>
+                )}
+
+                {(order.order_status === 'IN_PREPARATION' || order.order_status === 'PARTIALLY_FULFILLED') && (
+                    <Button disabled={actionLoading} onClick={handleReady}>✓ Tandai Siap Saji</Button>
+                )}
+
+                {order.order_status === 'READY' && (
+                    <Button disabled={actionLoading} onClick={handleHandOver}>✓ Serahkan ke Pelanggan</Button>
+                )}
+
+                <Button light onClick={onClose}>Tutup</Button>
+            </div>
+        </Modal>
+    );
+}
+
+// Modern Order Table Component
+function OrderTable({ orders = [], onSelectOrder }) {
+    if (!orders.length) {
+        return (
+            <div style={{ padding: '48px', textAlign: 'center', color: 'var(--text-muted)' }}>
+                <Icons.Orders style={{ width: 36, height: 36, margin: '0 auto 12px', opacity: 0.4 }} />
+                <p>Belum ada data pesanan yang sesuai dengan filter ini.</p>
+            </div>
+        );
+    }
+
+    return (
+        <div className="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>No. Pesanan</th>
+                        <th>Pelanggan / Meja</th>
+                        <th>Item Menu Terpesan</th>
+                        <th>Waktu Target</th>
+                        <th>Status</th>
+                        <th>Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {orders.map((o) => {
+                        const badge = getStatusBadge(o.order_status);
+                        const itemsSummary = (o.items || [])
+                            .map((it) => `${it.quantity}x ${it.menu_name_snapshot}`)
+                            .join(', ') || '-';
+                        const customerInitials = (o.customer_name || 'PL').slice(0, 2).toUpperCase();
+
+                        return (
+                            <tr key={o.id}>
+                                <td className="id">
+                                    <span>{o.order_number}</span>
+                                </td>
+                                <td>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                                        <div style={{
+                                            width: 32,
+                                            height: 32,
+                                            borderRadius: '50%',
+                                            background: o.order_type === 'CATERING' ? 'var(--purple-bg)' : 'var(--primary-50)',
+                                            color: o.order_type === 'CATERING' ? 'var(--purple)' : 'var(--primary-700)',
+                                            display: 'grid',
+                                            placeItems: 'center',
+                                            fontSize: 11,
+                                            fontWeight: 700,
+                                        }}>
+                                            {customerInitials}
+                                        </div>
+                                        <div>
+                                            <b>{o.customer_name || 'Pelanggan Langsung'}</b>
+                                            <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{o.order_type}</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td style={{ maxWidth: '300px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={itemsSummary}>
+                                    {itemsSummary}
+                                </td>
+                                <td>
+                                    <span style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 13 }}>
+                                        <Icons.Clock style={{ width: 14, height: 14, color: 'var(--slate-400)' }} />
+                                        {formatTime(o.target_at)}
+                                    </span>
+                                </td>
+                                <td><Badge tone={badge.tone}>{badge.label}</Badge></td>
+                                <td>
+                                    <button className="detail" onClick={() => onSelectOrder(o.id)} type="button">
+                                        Detail
+                                    </button>
+                                </td>
+                            </tr>
+                        );
+                    })}
+                </tbody>
+            </table>
+        </div>
+    );
+}
+
+// 1. SUMMARY VIEW
+function Summary({ onSelectOrder }) {
+    const [report, setReport] = useState(null);
+    const [orders, setOrders] = useState([]);
+    const [criticalStock, setCriticalStock] = useState([]);
+    const [filter, setFilter] = useState('Semua');
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState(null);
+
+    const loadData = useCallback(async () => {
+        setLoading(true);
+        setError(null);
+        try {
+            const [reportRes, ordersRes, criticalRes] = await Promise.all([
+                api.reports.operations().catch(() => ({ kpi: {}, distribution: {} })),
+                api.orders.list({ per_page: 15 }).catch(() => ({ data: [] })),
+                api.inventory.balances({ availability: 'critical', per_page: 5 }).catch(() => ({ data: [] })),
+            ]);
+            setReport(reportRes);
+            setOrders(ordersRes.data || []);
+            setCriticalStock(criticalRes.data || []);
+        } catch (err) {
+            setError(err.message || 'Gagal memuat ringkasan operasional.');
+        } finally {
+            setLoading(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        loadData();
+    }, [loadData]);
+
+    const activeOrders = useMemo(() => {
+        return orders.filter((o) => ['CONFIRMED', 'IN_PREPARATION', 'PARTIALLY_FULFILLED', 'READY'].includes(o.order_status));
+    }, [orders]);
+
+    const filteredRows = useMemo(() => {
+        if (filter === 'Semua') return activeOrders;
+        if (filter === 'Menunggu') return orders.filter((o) => o.order_status === 'CONFIRMED');
+        if (filter === 'Dimasak') return orders.filter((o) => ['IN_PREPARATION', 'PARTIALLY_FULFILLED'].includes(o.order_status));
+        if (filter === 'Siap') return orders.filter((o) => o.order_status === 'READY');
+        return activeOrders;
+    }, [activeOrders, orders, filter]);
+
+    const nextCatering = useMemo(() => {
+        return orders.find((o) => o.order_type === 'CATERING' && o.order_status !== 'CANCELLED');
+    }, [orders]);
+
+    const kpi = report?.kpi || {};
+    const todayStr = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+
+    return (
+        <>
+            <Heading
+                action={
+                    <Button onClick={() => go('new-order')}>
+                        <Icons.Plus style={{ width: 17, height: 17 }} />
+                        <span>Pesanan Baru</span>
+                    </Button>
+                }
+                eyebrow={`OPERASIONAL HARI INI · ${todayStr.toUpperCase()}`}
+                subtitle="Pantau alur kerja dapur, katering, dan ketersediaan bahan baku dalam satu kendali."
+                title="Ringkasan Operasional"
+            />
+
+            {error && (
+                <div style={{
+                    background: 'var(--danger-bg)',
+                    border: '1px solid var(--danger-border)',
+                    color: 'var(--danger)',
+                    padding: '14px 18px',
+                    borderRadius: '12px',
+                    marginBottom: '20px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '12px',
+                }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                        <Icons.AlertTriangle style={{ width: 20, height: 20, flexShrink: 0 }} />
+                        <span><b>Koneksi Terganggu:</b> {error}</span>
+                    </div>
+                    <Button light onClick={loadData} style={{ padding: '6px 12px', fontSize: 13 }}>
+                        Coba Lagi
+                    </Button>
+                </div>
+            )}
+
+            <Stats>
+                <Stat
+                    detail="Memerlukan pemrosesan dapur"
+                    icon={<Icons.Orders style={{ width: 22, height: 22 }} />}
+                    label="Pesanan Aktif"
+                    value={loading ? '...' : (kpi.in_preparation_orders || 0) + (orders.filter((o) => o.order_status === 'CONFIRMED').length || 0)}
+                />
+                <Stat
+                    detail="Acara terjadwal"
+                    icon={<Icons.Catering style={{ width: 22, height: 22 }} />}
+                    label="Katering Aktif"
+                    tone="purple"
+                    value={loading ? '...' : (report?.distribution?.catering_orders || orders.filter((o) => o.order_type === 'CATERING').length || 0)}
+                />
+                <Stat
+                    detail="Di bawah batas aman stok"
+                    icon={<Icons.AlertTriangle style={{ width: 22, height: 22 }} />}
+                    label="Bahan Perlu Belanja"
+                    tone={criticalStock.length > 0 ? 'red' : ''}
+                    value={loading ? '...' : criticalStock.length}
+                />
+                <Stat
+                    detail="Akumulasi non-dibatalkan"
+                    icon={<Icons.TrendingUp style={{ width: 22, height: 22 }} />}
+                    label="Omset Berjalan"
+                    value={loading ? '...' : rupiah(kpi.total_revenue || 0)}
+                />
+            </Stats>
+
+            <div className="overview">
+                <Panel>
+                    <div className="panel-head">
+                        <h2>Daftar Pesanan Sedang Diproses</h2>
+                        <Tabs options={['Semua', 'Menunggu', 'Dimasak', 'Siap']} setValue={setFilter} value={filter} />
+                    </div>
+                    <OrderTable orders={filteredRows} onSelectOrder={onSelectOrder} />
+                </Panel>
+
+                <div className="side-stack">
+                    <Panel className="attention">
+                        <div className="panel-head">
+                            <h2 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                <Icons.AlertTriangle style={{ width: 18, height: 18, color: 'var(--danger)' }} />
+                                Perlu Perhatian Dapur
+                            </h2>
+                            <Badge tone={criticalStock.length > 0 ? 'red' : 'mint'}>
+                                {criticalStock.length > 0 ? 'Stok Kritis' : 'Stok Aman'}
+                            </Badge>
+                        </div>
+                        <p style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+                            Bahan baku di bawah batas operasional aman yang memerlukan pembelian tambahan:
+                        </p>
+                        {criticalStock.length > 0 ? (
+                            criticalStock.map((ing) => (
+                                <div className="stock-card" key={ing.id}>
+                                    <div>
+                                        <b>{ing.name}</b>
+                                        <small style={{ display: 'block' }}>Satuan dasar: {ing.base_unit?.code}</small>
+                                    </div>
+                                    <div style={{ textAlign: 'right' }}>
+                                        <b style={{ color: 'var(--danger)' }}>{Number(ing.physical_quantity)} {ing.base_unit?.code}</b>
+                                        <small style={{ display: 'block' }}>Tersedia: {formatQty(ing.available_quantity)}</small>
+                                    </div>
+                                </div>
+                            ))
+                        ) : (
+                            <div style={{ padding: '16px 0', color: 'var(--text-muted)', fontSize: '13px' }}>
+                                Semua kuantitas bahan baku aman untuk operasional hari ini.
+                            </div>
+                        )}
+                        <Button light onClick={() => go('inventory')} style={{ width: '100%', marginTop: 8 }}>
+                            <Icons.Inventory style={{ width: 16, height: 16 }} />
+                            <span>Buka Manajemen Bahan Baku</span>
+                        </Button>
+                    </Panel>
+
+                    {nextCatering ? (
+                        <div className="next-event">
+                            <Badge tone="mint">KATERING TERDEKAT</Badge>
+                            <h3>{nextCatering.customer_name}</h3>
+                            <p>
+                                {(nextCatering.items || []).map((it) => `${it.quantity} porsi ${it.menu_name_snapshot}`).join(', ')}
+                            </p>
+                            <small>◷ Siap kirim: {formatDate(nextCatering.target_at)}</small>
+                            <div style={{ marginTop: 14 }}>
+                                <Button light onClick={() => onSelectOrder(nextCatering.id)} style={{ width: '100%' }}>
+                                    Lihat Detail Alokasi Katering
+                                </Button>
+                            </div>
+                        </div>
+                    ) : (
+                        <div className="next-event">
+                            <Badge tone="mint">KATERING</Badge>
+                            <h3>Belum Ada Acara Katering</h3>
+                            <p>Buat jadwal katering untuk pesanan acara besar & seminar.</p>
+                            <Button light onClick={() => go('new-order')} style={{ width: '100%' }}>
+                                ＋ Buat Katering Baru
+                            </Button>
+                        </div>
+                    )}
+                </div>
+            </div>
+        </>
+    );
+}
+
+// 2. ORDERS VIEW
+function Orders({ onSelectOrder }) {
+    const [q, setQ] = useState('');
+    const [type, setType] = useState('Semua');
+    const [statusFilter, setStatusFilter] = useState('Semua');
+    const [orders, setOrders] = useState([]);
+    const [meta, setMeta] = useState({});
+    const [loading, setLoading] = useState(true);
+
+    const loadOrders = useCallback(async ({ silent = false } = {}) => {
+        if (!silent) setLoading(true);
+        try {
+            const params = {};
+            if (q.trim()) params.q = q.trim();
+            if (type === 'Langsung') params.order_type = 'DIRECT';
+            if (type === 'Katering') params.order_type = 'CATERING';
+            if (statusFilter !== 'Semua') params.order_status = statusFilter;
+
+            const res = await api.orders.list(params);
+            setOrders(res.data || []);
+            setMeta(res.meta || {});
+        } finally {
+            if (!silent) setLoading(false);
+        }
+    }, [q, type, statusFilter]);
+
+    useEffect(() => {
+        loadOrders();
+        const interval = setInterval(() => {
+            loadOrders({ silent: true });
+        }, 5000);
+        return () => clearInterval(interval);
+    }, [loadOrders]);
+
+    const cookingCount = useMemo(() => orders.filter((o) => ['IN_PREPARATION', 'PARTIALLY_FULFILLED'].includes(o.order_status)).length, [orders]);
+    const readyCount = useMemo(() => orders.filter((o) => o.order_status === 'READY').length, [orders]);
+
+    return (
+        <>
+            <Heading
+                action={
+                    <Button onClick={() => go('new-order')}>
+                        <Icons.Plus style={{ width: 17, height: 17 }} />
+                        <span>Pesanan Baru</span>
+                    </Button>
+                }
+                eyebrow="MANAJEMEN OPERASIONAL · DATA TERHUBUNG"
+                subtitle="Kelola seluruh pesanan pelanggan langsung dan katering acara."
+                title="Daftar Pesanan"
+            />
+
+            <Stats>
+                <Stat detail="Sesuai filter pencarian" icon={<Icons.Orders style={{ width: 22, height: 22 }} />} label="Total Pesanan" value={meta.total ?? orders.length} />
+                <Stat detail="Antrean pengerjaan dapur" icon={<Icons.Kitchen style={{ width: 22, height: 22 }} />} label="Sedang Dimasak" tone="blue" value={cookingCount} />
+                <Stat detail="Siap diantar atau diambil" icon={<Icons.Check style={{ width: 22, height: 22 }} />} label="Siap Disajikan" value={readyCount} />
+                <Stat detail="Katering terdaftar" icon={<Icons.Catering style={{ width: 22, height: 22 }} />} label="Pesanan Katering" tone="purple" value={orders.filter((o) => o.order_type === 'CATERING').length} />
+            </Stats>
+
+            <Panel className="filters">
+                <Search onChange={setQ} text="Cari nomor pesanan atau nama pelanggan..." value={q} />
+                <Tabs options={['Semua', 'Langsung', 'Katering']} setValue={setType} value={type} />
+                <div className="filter-pills">
+                    <span style={{ fontWeight: 600 }}>Filter Status:</span>
+                    {['Semua', 'DRAFT', 'CONFIRMED', 'IN_PREPARATION', 'READY', 'HANDED_OVER', 'CANCELLED'].map((st) => (
+                        <button
+                            key={st}
+                            onClick={() => setStatusFilter(st)}
+                            style={{
+                                border: 'none',
+                                background: statusFilter === st ? 'var(--primary-700)' : 'var(--slate-100)',
+                                color: statusFilter === st ? '#fff' : 'var(--text-secondary)',
+                                borderRadius: '99px',
+                                padding: '5px 12px',
+                                fontSize: '12px',
+                                fontWeight: statusFilter === st ? 600 : 500,
+                                cursor: 'pointer',
+                                transition: 'all 0.15s ease',
+                            }}
+                            type="button"
+                        >
+                            {st}
+                        </button>
+                    ))}
+                </div>
+            </Panel>
+
+            <Panel className="table-panel">
+                <OrderTable orders={orders} onSelectOrder={onSelectOrder} />
+                <div className="pagination">
+                    <span>Menampilkan <b>{orders.length}</b> dari <b>{meta.total || orders.length}</b> pesanan</span>
+                    <span>
+                        <Button light onClick={() => loadOrders()} style={{ padding: '6px 12px', fontSize: 13 }}>
+                            <Icons.Refresh style={{ width: 14, height: 14 }} />
+                            <span>Segarkan</span>
+                        </Button>
+                    </span>
+                </div>
+            </Panel>
+        </>
+    );
+}
+
+// 3. KITCHEN VIEW (KDS)
+function Kitchen({ onSelectOrder, showToast }) {
+    const [queue, setQueue] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [actingId, setActingId] = useState(null);
+
+    const loadQueue = useCallback(async () => {
+        setLoading(true);
+        try {
+            const res = await api.kitchen.queue();
+            setQueue(res.data || []);
+        } finally {
+            setLoading(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        loadQueue();
+        const interval = setInterval(loadQueue, 15000);
+        return () => clearInterval(interval);
+    }, [loadQueue]);
+
+    const handleStartCooking = async (order) => {
+        setActingId(order.id);
+        try {
+            await api.kitchen.start(order.id, order.lock_version);
+            showToast(`Pesanan ${order.order_number} mulai dimasak di dapur!`);
+            await loadQueue();
+        } catch (err) {
+            showToast(err.message, 'error');
+        } finally {
+            setActingId(null);
+        }
+    };
+
+    const handleMarkReady = async (order) => {
+        setActingId(order.id);
+        try {
+            for (const item of (order.items || [])) {
+                const unfulfilled = Number(item.quantity) - Number(item.fulfilled_quantity || 0);
+                if (unfulfilled > 0) {
+                    await api.kitchen.fulfillment(order.id, {
+                        order_item_id: item.id,
+                        quantity: unfulfilled,
+                    }, order.lock_version);
+                }
+            }
+            const updated = await api.orders.get(order.id);
+            await api.kitchen.ready(order.id, updated.data.lock_version);
+            showToast(`Pesanan ${order.order_number} telah selesai & siap disajikan!`);
+            await loadQueue();
+        } catch (err) {
+            showToast(err.message, 'error');
+        } finally {
+            setActingId(null);
+        }
+    };
+
+    const waitingCards = queue.filter((o) => o.order_status === 'CONFIRMED');
+    const cookingCards = queue.filter((o) => ['IN_PREPARATION', 'PARTIALLY_FULFILLED'].includes(o.order_status));
+
+    return (
+        <>
+            <div className="kds">
+                <div>
+                    <h1 style={{ fontSize: 24, fontWeight: 700, margin: 0 }}>Sistem Tampilan Dapur (Kitchen KDS)</h1>
+                    <p style={{ margin: '4px 0 0', color: 'var(--text-secondary)', fontSize: 13.5 }}>
+                        Sinkronisasi langsung antrean produksi memasak makanan & katering.
+                    </p>
+                </div>
+                <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+                    <div className="live-pill">
+                        <span className="live-dot" />
+                        <span>{queue.length} Tiket Antrean</span>
+                    </div>
+                    <Button light onClick={loadQueue}>
+                        <Icons.Refresh style={{ width: 15, height: 15 }} />
+                        <span>Segarkan</span>
+                    </Button>
+                </div>
+            </div>
+
+            <div className="kanban">
+                {/* Column 1: Menunggu */}
+                <section className="menunggu">
+                    <header>
+                        <h2>
+                            <span style={{ width: 10, height: 10, borderRadius: '50%', background: '#dc2626' }} />
+                            Menunggu Masak
+                            <Badge tone="red">{waitingCards.length}</Badge>
+                        </h2>
+                        <small style={{ color: 'var(--text-muted)' }}>Antrean Baru</small>
+                    </header>
+                    {waitingCards.map((c) => (
+                        <article className="ticket" key={c.id}>
+                            <div>
+                                <span>
+                                    <small>{c.order_number}</small>
+                                    <b>{c.customer_name || 'Pelanggan Langsung'}</b>
+                                </span>
+                                <Badge tone="red">Target: {formatTime(c.target_at)}</Badge>
+                            </div>
+                            <ul>
+                                {(c.items || []).map((it) => (
+                                    <li key={it.id}>
+                                        <span>{it.menu_name_snapshot}</span>
+                                        <b>{it.quantity} porsi</b>
+                                    </li>
+                                ))}
+                            </ul>
+                            <div style={{ display: 'flex', gap: '8px' }}>
+                                <Button
+                                    disabled={actingId === c.id}
+                                    onClick={() => handleStartCooking(c)}
+                                    style={{ flex: 1 }}
+                                >
+                                    {actingId === c.id ? 'Memproses...' : '▷ Mulai Masak'}
+                                </Button>
+                                <Button light onClick={() => onSelectOrder(c.id)}>Detail</Button>
+                            </div>
+                        </article>
+                    ))}
+                    {waitingCards.length === 0 && (
+                        <div style={{ textAlign: 'center', color: 'var(--text-muted)', marginTop: '40px' }}>
+                            <Icons.Check style={{ width: 32, height: 32, margin: '0 auto 8px', opacity: 0.4 }} />
+                            <p>Semua antrean sedang dimasak.</p>
+                        </div>
+                    )}
+                </section>
+
+                {/* Column 2: Dimasak */}
+                <section className="dimasak">
+                    <header>
+                        <h2>
+                            <span style={{ width: 10, height: 10, borderRadius: '50%', background: '#d97706' }} />
+                            Sedang Dimasak
+                            <Badge tone="yellow">{cookingCards.length}</Badge>
+                        </h2>
+                        <small style={{ color: 'var(--text-muted)' }}>Proses Dapur</small>
+                    </header>
+                    {cookingCards.map((c) => (
+                        <article className="ticket" key={c.id}>
+                            <div>
+                                <span>
+                                    <small>{c.order_number}</small>
+                                    <b>{c.customer_name || 'Pelanggan Langsung'}</b>
+                                </span>
+                                <Badge tone="yellow">{formatTime(c.target_at)}</Badge>
+                            </div>
+                            <ul>
+                                {(c.items || []).map((it) => (
+                                    <li key={it.id}>
+                                        <span>{it.menu_name_snapshot}</span>
+                                        <Badge tone={it.fulfilled_quantity >= it.quantity ? 'green' : 'yellow'}>
+                                            {it.fulfilled_quantity || 0} / {it.quantity}
+                                        </Badge>
+                                    </li>
+                                ))}
+                            </ul>
+                            <div style={{ display: 'flex', gap: '8px' }}>
+                                <Button
+                                    disabled={actingId === c.id}
+                                    onClick={() => handleMarkReady(c)}
+                                    style={{ flex: 1 }}
+                                >
+                                    {actingId === c.id ? 'Memproses...' : '✓ Tandai Siap'}
+                                </Button>
+                                <Button light onClick={() => onSelectOrder(c.id)}>Detail</Button>
+                            </div>
+                        </article>
+                    ))}
+                    {cookingCards.length === 0 && (
+                        <div style={{ textAlign: 'center', color: 'var(--text-muted)', marginTop: '40px' }}>
+                            <Icons.Kitchen style={{ width: 32, height: 32, margin: '0 auto 8px', opacity: 0.4 }} />
+                            <p>Tidak ada pesanan yang sedang dimasak saat ini.</p>
+                        </div>
+                    )}
+                </section>
+
+                {/* Column 3: SOP Dapur & Resep */}
+                <section className="siap">
+                    <header>
+                        <h2>
+                            <span style={{ width: 10, height: 10, borderRadius: '50%', background: '#059669' }} />
+                            Panduan Resep & SOP
+                        </h2>
+                        <small style={{ color: 'var(--text-muted)' }}>Standar Restoran</small>
+                    </header>
+                    <div style={{ background: '#fff', padding: '20px', borderRadius: '14px', border: '1px solid var(--border-subtle)', boxShadow: 'var(--shadow-subtle)' }}>
+                        <b style={{ color: 'var(--primary-800)', fontSize: 15, display: 'block', marginBottom: 8 }}>
+                            Aturan Produksi Makanan:
+                        </b>
+                        <ul style={{ paddingLeft: '18px', color: 'var(--text-secondary)', fontSize: 13, lineHeight: 1.6 }}>
+                            <li>Bahan baku teralokasi otomatis dipotong dari stok dapur saat pesanan berstatus konfirmasi.</li>
+                            <li>Pastikan takaran bumbu dan porsi sesuai standar pada kartu resep.</li>
+                            <li>Tandai pesanan &quot;Siap Saji&quot; agar kasir atau pramusaji dapat segera menyerahkannya ke meja pelanggan.</li>
+                        </ul>
+                        <div style={{ marginTop: 18 }}>
+                            <Button light onClick={() => go('recipes')} style={{ width: '100%' }}>
+                                <Icons.Recipes style={{ width: 16, height: 16 }} />
+                                <span>Periksa Takaran Resep</span>
+                            </Button>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </>
+    );
+}
+
+// 4. NEW ORDER VIEW (POS KASIR)
+function NewOrder({ showToast, onSelectOrder }) {
+    const [kind, setKind] = useState('Makan di Tempat');
+    const [menus, setMenus] = useState([]);
+    const [cart, setCart] = useState({});
+    const [customerName, setCustomerName] = useState('');
+    const [notes, setNotes] = useState('');
+    const [targetAt, setTargetAt] = useState('');
+    const [searchQuery, setSearchQuery] = useState('');
+    const [saving, setSaving] = useState(false);
+
+    useEffect(() => {
+        const d = new Date(Date.now() + 25 * 60000);
+        const isoLocal = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+        setTargetAt(isoLocal);
+
+        api.menus.list({ active: true, per_page: 50 }).then((res) => {
+            setMenus(res.data || []);
+        }).catch(() => {});
+    }, []);
+
+    const filteredMenus = useMemo(() => {
+        if (!searchQuery.trim()) return menus;
+        const q = searchQuery.toLowerCase();
+        return menus.filter((m) => m.name.toLowerCase().includes(q) || m.code.toLowerCase().includes(q));
+    }, [menus, searchQuery]);
+
+    const total = useMemo(() => {
+        return Object.entries(cart).reduce((sum, [menuId, qty]) => {
+            const price = 25000;
+            return sum + (price * (qty || 0));
+        }, 0);
+    }, [cart]);
+
+    const handleSaveOrder = async () => {
+        const items = Object.entries(cart)
+            .filter(([, qty]) => qty > 0)
+            .map(([menuId, qty]) => ({
+                menu_id: menuId,
+                quantity: qty,
+                unit_price: 25000,
+            }));
+
+        if (items.length === 0) {
+            showToast('Pilih minimal satu menu untuk membuat pesanan!', 'error');
+            return;
+        }
+
+        if (!customerName.trim()) {
+            showToast('Harap isi nama pelanggan atau nomor meja!', 'error');
+            return;
+        }
+
+        setSaving(true);
+        try {
+            const orderType = kind === 'Katering' ? 'CATERING' : 'DIRECT';
+            const created = await api.orders.create({
+                order_type: orderType,
+                customer_name: customerName.trim(),
+                target_at: new Date(targetAt).toISOString(),
+                payment_status: 'PAID',
+                notes: notes.trim() || null,
+                items,
+            });
+
+            const confirmed = await api.orders.confirm(created.data.id, created.data.lock_version, true);
+            showToast('Pesanan berhasil dibuat dan bahan berhasil dialokasikan!');
+            onSelectOrder(confirmed.data.id);
+            go('orders');
+        } catch (err) {
+            showToast(err.message, 'error');
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    return (
+        <>
+            <Heading
+                action={
+                    <Button light onClick={() => go('orders')}>
+                        <Icons.Orders style={{ width: 16, height: 16 }} />
+                        <span>Lihat Semua Pesanan</span>
+                    </Button>
+                }
+                eyebrow="POINT OF SALES (POS)"
+                subtitle="Buat pesanan langsung meja, takeaway, atau katering acara."
+                title="Input Pesanan Baru"
+            />
+
+            <div className="entry">
+                <div>
+                    <Panel className="kind">
+                        <div className="panel-head">
+                            <h2>Tipe Pelayanan</h2>
+                            <Tabs options={['Makan di Tempat', 'Takeaway', 'Katering']} setValue={setKind} value={kind} />
+                        </div>
+                        <Search onChange={setSearchQuery} text="Cari menu berdasarkan nama atau kode hidangan..." value={searchQuery} />
+                    </Panel>
+
+                    <div className="food-grid">
+                        {filteredMenus.map((f) => {
+                            const count = cart[f.id] || 0;
+                            return (
+                                <article className="food-card" key={f.id}>
+                                    <div className="food-badge-wrapper">
+                                        <span>🍛</span>
+                                        <div style={{ position: 'absolute', top: 8, right: 8 }}>
+                                            <Badge tone="green">Tersedia</Badge>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <h3>{f.name}</h3>
+                                        <div className="price">{rupiah(25000)}</div>
+                                        <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '4px 0 0' }}>
+                                            Kode: {f.code}
+                                        </p>
+                                    </div>
+                                    <footer>
+                                        <small style={{ color: 'var(--primary-700)', fontWeight: 600 }}>1 Porsi</small>
+                                        <div className="stepper">
+                                            <button
+                                                onClick={() => setCart({ ...cart, [f.id]: Math.max(0, count - 1) })}
+                                                type="button"
+                                            >
+                                                −
+                                            </button>
+                                            <span style={{ minWidth: 20, textAlign: 'center', fontWeight: 600, fontSize: 13 }}>
+                                                {count}
+                                            </span>
+                                            <button
+                                                className="plus"
+                                                onClick={() => setCart({ ...cart, [f.id]: count + 1 })}
+                                                type="button"
+                                            >
+                                                ＋
+                                            </button>
+                                        </div>
+                                    </footer>
+                                </article>
+                            );
+                        })}
+                    </div>
+                </div>
+
+                <Panel className="receipt">
+                    <div className="panel-head">
+                        <h2>Ringkasan Tiket Pesanan</h2>
+                        <Badge tone="mint">{kind}</Badge>
+                    </div>
+
+                    <div className="form-group" style={{ marginBottom: 12 }}>
+                        <label>Nomor Meja / Nama Pelanggan *</label>
+                        <input
+                            className="form-control"
+                            onChange={(e) => setCustomerName(e.target.value)}
+                            placeholder="Contoh: Meja 04 / Sdr. Dimas"
+                            value={customerName}
+                        />
+                    </div>
+
+                    <div className="form-group" style={{ marginBottom: 12 }}>
+                        <label>Waktu Target Penyajian *</label>
+                        <input
+                            className="form-control"
+                            onChange={(e) => setTargetAt(e.target.value)}
+                            type="datetime-local"
+                            value={targetAt}
+                        />
+                    </div>
+
+                    <div className="form-group" style={{ marginBottom: 12 }}>
+                        <label>Catatan Khusus (Dapur / Alergi)</label>
+                        <textarea
+                            className="form-control"
+                            onChange={(e) => setNotes(e.target.value)}
+                            placeholder="Contoh: Sambal dipisah, tidak pakai daun bawang..."
+                            rows="2"
+                            value={notes}
+                        />
+                    </div>
+
+                    <div className="cart-lines">
+                        {Object.values(cart).some((q) => q > 0) ? (
+                            menus.map((f) => {
+                                const q = cart[f.id];
+                                if (!q) return null;
+                                return (
+                                    <div className="cart-line" key={f.id}>
+                                        <span>{q}× {f.name}</span>
+                                        <b>{rupiah(25000 * q)}</b>
+                                    </div>
+                                );
+                            })
+                        ) : (
+                            <div style={{ textAlign: 'center', padding: '30px 10px', color: 'var(--text-muted)', fontSize: 13 }}>
+                                Belum ada hidangan dipilih. Silakan klik tombol ＋ pada katalog hidangan di sebelah kiri.
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="totals">
+                        <p>Subtotal Item <b>{rupiah(total)}</b></p>
+                        <p>Pajak Restoran (PB1 10%) <b>{rupiah(total * 0.1)}</b></p>
+                        <p style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)', borderTop: '1px dashed var(--slate-300)', paddingTop: 8 }}>
+                            Total Pembayaran <b>{rupiah(total * 1.1)}</b>
+                        </p>
+                    </div>
+
+                    <Button disabled={saving} onClick={handleSaveOrder} style={{ width: '100%', marginTop: 8 }}>
+                        {saving ? 'Memproses Alokasi...' : '✓ Simpan & Kunci Bahan Baku'}
+                    </Button>
+                </Panel>
+            </div>
+        </>
+    );
+}
+
+// 5. CATERING VIEW
+function Catering({ onSelectOrder, showToast }) {
+    const [cateringOrders, setCateringOrders] = useState([]);
+    const [selectedOrder, setSelectedOrder] = useState(null);
+    const [loading, setLoading] = useState(true);
+
+    const loadCatering = useCallback(async () => {
+        setLoading(true);
+        try {
+            const res = await api.orders.list({ order_type: 'CATERING', per_page: 20 });
+            const list = res.data || [];
+            setCateringOrders(list);
+            if (list.length > 0) {
+                const detail = await api.orders.get(list[0].id);
+                setSelectedOrder(detail.data);
+            }
+        } finally {
+            setLoading(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        loadCatering();
+    }, [loadCatering]);
+
+    const handleSelect = async (orderId) => {
+        try {
+            const res = await api.orders.get(orderId);
+            setSelectedOrder(res.data);
+        } catch (err) {
+            showToast(err.message, 'error');
+        }
+    };
+
+    return (
+        <>
+            <Heading
+                action={
+                    <Button onClick={() => go('new-order')}>
+                        <Icons.Plus style={{ width: 17, height: 17 }} />
+                        <span>Tambah Katering</span>
+                    </Button>
+                }
+                eyebrow="MANAJEMEN KATERING & ACARA BESAR"
+                subtitle="Jadwal pemesanan porsi besar, pelacakan alokasi bahan baku, dan kesiapan dapur."
+                title="Jadwal Acara Katering"
+            />
+
+            <Stats>
+                <Stat
+                    detail="Acara terdaftar"
+                    icon={<Icons.Catering style={{ width: 22, height: 22 }} />}
+                    label="Total Acara"
+                    value={cateringOrders.length}
+                />
+                <Stat
+                    detail="Total porsi terpesan"
+                    icon={<Icons.Orders style={{ width: 22, height: 22 }} />}
+                    label="Volume Porsi"
+                    value={cateringOrders.reduce((sum, o) => sum + (o.items || []).reduce((s, it) => s + Number(it.quantity), 0), 0)}
+                />
+                <Stat
+                    detail="Kesiapan bahan di gudang"
+                    icon={<Icons.Check style={{ width: 22, height: 22 }} />}
+                    label="Status Alokasi"
+                    value={`${cateringOrders.filter((o) => o.allocations?.length > 0).length} Acara Siap`}
+                />
+                <Stat
+                    detail="Total nilai katering"
+                    icon={<Icons.TrendingUp style={{ width: 22, height: 22 }} />}
+                    label="Estimasi Nilai Kontrak"
+                    value={rupiah(cateringOrders.reduce((sum, o) => sum + (o.items || []).reduce((s, it) => s + (Number(it.quantity) * Number(it.unit_price || 0)), 0), 0))}
+                />
+            </Stats>
+
+            <div className="catering">
+                <div>
+                    {cateringOrders.map((e) => {
+                        const totalPortions = (e.items || []).reduce((s, it) => s + Number(it.quantity), 0);
+                        const isSelected = selectedOrder?.id === e.id;
+                        const badge = getStatusBadge(e.order_status);
+
+                        return (
+                            <div
+                                className={`event-card ${isSelected ? 'selected' : ''}`}
+                                key={e.id}
+                                onClick={() => handleSelect(e.id)}
+                            >
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                                    <div style={{ display: 'flex', gap: 8 }}>
+                                        <Badge tone={badge.tone}>{badge.label}</Badge>
+                                        <Badge tone="mint">{totalPortions} Porsi</Badge>
+                                    </div>
+                                    <small style={{ color: 'var(--text-muted)' }}>{formatDate(e.target_at)}</small>
+                                </div>
+                                <h3 style={{ fontSize: 16, fontWeight: 700, margin: '4px 0' }}>{e.customer_name}</h3>
+                                <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '4px 0 10px' }}>
+                                    {(e.items || []).map((it) => `${it.quantity}x ${it.menu_name_snapshot}`).join(', ')}
+                                </p>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, borderTop: '1px solid var(--slate-100)', paddingTop: 8 }}>
+                                    <span style={{ color: 'var(--text-muted)' }}>No: {e.order_number}</span>
+                                    <b style={{ color: e.allocations?.length > 0 ? 'var(--primary-700)' : 'var(--danger)' }}>
+                                        {e.allocations?.length > 0 ? '✓ Bahan Baku Terkunci' : '△ Perlu Alokasi'}
+                                    </b>
+                                </div>
+                            </div>
+                        );
+                    })}
+                </div>
+
+                {selectedOrder && (
+                    <Panel className="event-detail">
+                        <div className="panel-head">
+                            <div>
+                                <small style={{ color: 'var(--text-muted)', fontSize: 12 }}>RINCIAN ACARA</small>
+                                <h2 style={{ fontSize: 19 }}>{selectedOrder.customer_name}</h2>
+                            </div>
+                            <Badge tone={getStatusBadge(selectedOrder.order_status).tone}>
+                                {getStatusBadge(selectedOrder.order_status).label}
+                            </Badge>
+                        </div>
+
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, background: 'var(--slate-50)', padding: 14, borderRadius: '12px', border: '1px solid var(--border-subtle)' }}>
+                            <div>
+                                <small style={{ color: 'var(--text-muted)' }}>Nomor Pesanan</small>
+                                <b style={{ display: 'block', fontSize: 14 }}>{selectedOrder.order_number}</b>
+                            </div>
+                            <div>
+                                <small style={{ color: 'var(--text-muted)' }}>Target Pengiriman</small>
+                                <b style={{ display: 'block', fontSize: 14 }}>{formatDate(selectedOrder.target_at)}</b>
+                            </div>
+                        </div>
+
+                        <h3 style={{ fontSize: 15, margin: '18px 0 8px' }}>Daftar Porsi & Menu</h3>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                            {(selectedOrder.items || []).map((it) => (
+                                <div key={it.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 12px', background: '#ffffff', border: '1px solid var(--border-subtle)', borderRadius: 8, fontSize: 13.5 }}>
+                                    <span>{it.menu_name_snapshot}</span>
+                                    <b>{it.quantity} porsi ({rupiah(Number(it.quantity) * Number(it.unit_price || 0))})</b>
+                                </div>
+                            ))}
+                        </div>
+
+                        <h3 style={{ fontSize: 15, margin: '18px 0 8px' }}>Status Alokasi Bahan Baku Gudang</h3>
+                        {selectedOrder.allocations?.length > 0 ? (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                                {selectedOrder.allocations.map((al) => (
+                                    <div key={al.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '9px 12px', background: 'var(--primary-50)', border: '1px solid var(--primary-100)', borderRadius: 8, fontSize: 13, color: 'var(--primary-800)' }}>
+                                        <span>✓ {al.ingredient?.name || 'Bahan'}</span>
+                                        <b>{Number(al.allocated_quantity)} {al.ingredient?.base_unit?.code}</b>
+                                    </div>
+                                ))}
+                            </div>
+                        ) : (
+                            <p style={{ color: 'var(--danger)', fontSize: 13 }}>ⓘ Belum ada alokasi bahan baku tercatat.</p>
+                        )}
+
+                        <div style={{ marginTop: '20px', display: 'flex', gap: '8px' }}>
+                            <Button onClick={() => onSelectOrder(selectedOrder.id)}>
+                                Buka Detail & Proses Status
+                            </Button>
+                            <Button light onClick={() => go('inventory')}>
+                                Cek Stok Gudang
+                            </Button>
+                        </div>
+                    </Panel>
+                )}
+            </div>
+        </>
+    );
+}
+
+// 6. INVENTORY VIEW
+function Inventory({ showToast }) {
+    const [balances, setBalances] = useState([]);
+    const [search, setSearch] = useState('');
+    const [loading, setLoading] = useState(true);
+    const [showIngredientModal, setShowIngredientModal] = useState(false);
+    const [showUnitModal, setShowUnitModal] = useState(false);
+    const [editingIngredient, setEditingIngredient] = useState(null);
+    const [deletingId, setDeletingId] = useState(null);
+
+    const deleteIngredient = async (ingredient) => {
+        if (!window.confirm(`Hapus ${ingredient.name} dari daftar bahan aktif? Riwayat stok dan transaksi tetap disimpan.`)) return;
+        setDeletingId(ingredient.id);
+        try {
+            await api.ingredients.delete(ingredient.id);
+            showToast('Bahan baku dihapus dari daftar aktif.');
+            await loadBalances();
+        } catch (err) {
+            showToast(err.message, 'error');
+        } finally {
+            setDeletingId(null);
+        }
+    };
+
+    const loadBalances = useCallback(async () => {
+        setLoading(true);
+        try {
+            const res = await api.inventory.balances({ q: search });
+            setBalances(res.data || []);
+        } finally {
+            setLoading(false);
+        }
+    }, [search]);
+
+    useEffect(() => {
+        loadBalances();
+    }, [loadBalances]);
+
+    const criticalCount = useMemo(() => balances.filter((b) => Number(b.available_quantity) <= 5).length, [balances]);
+    const totalAllocated = useMemo(() => balances.reduce((s, b) => s + Number(b.allocated_quantity || 0), 0), [balances]);
+
+    return (
+        <>
+            <Heading
+                action={
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                        <Button light onClick={() => setShowUnitModal(true)}>Tambah Satuan</Button>
+                        <Button onClick={() => setShowIngredientModal(true)}>Tambah Bahan Baku</Button>
+                    </div>
+                }
+                eyebrow="LEDGER PERSEDIAAN & GUDANG"
+                subtitle="Pantau stok fisik real-time, kuantitas teralokasi ke pesanan, dan sisa bahan bebas."
+                title="Bahan Baku & Persediaan"
+            />
+
+            <Stats>
+                <Stat icon={<Icons.Inventory style={{ width: 22, height: 22 }} />} label="Total Bahan Aktif" value={balances.length} />
+                <Stat icon={<Icons.AlertTriangle style={{ width: 22, height: 22 }} />} label="Stok Menipis / Kritis" tone={criticalCount > 0 ? 'red' : ''} value={criticalCount} />
+                <Stat icon={<Icons.Orders style={{ width: 22, height: 22 }} />} label="Dialokasikan Pesanan" value={`${formatQty(totalAllocated)} Unit`} />
+                <Stat icon={<Icons.Check style={{ width: 22, height: 22 }} />} label="Status Buku Besar" value="Tervalidasi" />
+            </Stats>
+
+            <Panel>
+                <div className="panel-head">
+                    <h2>Daftar Bahan Baku & Ketersediaan</h2>
+                    <Search onChange={setSearch} text="Cari bahan baku..." value={search} />
+                </div>
+                <div className="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Kode Bahan</th>
+                                <th>Nama Bahan</th>
+                                <th>Satuan</th>
+                                <th>Stok Fisik Gudang</th>
+                                <th>Dialokasikan Pesanan</th>
+                                <th>Tersedia Bebas</th>
+                                <th>Kondisi</th>
+                                <th>Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {balances.map((x) => {
+                                const physical = formatQty(x.physical_quantity);
+                                const allocated = formatQty(x.allocated_quantity);
+                                const available = formatQty(x.available_quantity);
+                                const unitCode = x.base_unit?.code || '';
+
+                                let statusLabel = 'Aman';
+                                let statusTone = 'green';
+                                if (available <= 0) {
+                                    statusLabel = 'Kritis';
+                                    statusTone = 'red';
+                                } else if (available < 10) {
+                                    statusLabel = 'Menipis';
+                                    statusTone = 'yellow';
+                                }
+
+                                return (
+                                    <tr key={x.id}>
+                                        <td className="id"><b>{x.code}</b></td>
+                                        <td><b style={{ fontSize: 14 }}>{x.name}</b></td>
+                                        <td><Badge tone="gray">{unitCode}</Badge></td>
+                                        <td>{physical} {unitCode}</td>
+                                        <td>{allocated} {unitCode}</td>
+                                        <td><b style={{ color: available > 0 ? 'var(--primary-700)' : 'var(--danger)', fontSize: 14.5 }}>{available} {unitCode}</b></td>
+                                        <td><Badge tone={statusTone}>{statusLabel}</Badge></td>
+                                        <td><div style={{ display: 'flex', gap: 8 }}>
+                                            <Button light disabled={deletingId === x.id} onClick={() => setEditingIngredient(x)} aria-label={`Edit ${x.name}`}>Edit</Button>
+                                            <Button light disabled={deletingId === x.id} onClick={() => deleteIngredient(x)} aria-label={`Hapus ${x.name}`}>{deletingId === x.id ? 'Menghapus...' : 'Hapus'}</Button>
+                                        </div></td>
+                                    </tr>
+                                );
+                            })}
+                        </tbody>
+                    </table>
+                </div>
+            </Panel>
+
+            {(showIngredientModal || editingIngredient) && <CreateIngredientModal ingredient={editingIngredient} existingIngredients={balances} onClose={() => { setShowIngredientModal(false); setEditingIngredient(null); }} onSuccess={() => { setShowIngredientModal(false); setEditingIngredient(null); loadBalances(); }} showToast={showToast} />}
+            {showUnitModal && <CreateUnitModal onClose={() => setShowUnitModal(false)} showToast={showToast} />}
+        </>
+    );
+}
+
+// Receipt Modal
+function CreateUnitModal({ onClose, showToast }) {
+    const [name, setName] = useState('');
+    const [code, setCode] = useState('');
+    const [dimension, setDimension] = useState('MASS');
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState('');
+    const handleSubmit = async (event) => {
+        event.preventDefault();
+        if (!name.trim() || !code.trim()) { setError('Nama dan kode satuan wajib diisi.'); return; }
+        setSaving(true);
+        setError('');
+        try {
+            await api.units.create({ name: name.trim(), code: code.trim(), dimension, decimal_places: 3, active: true });
+            showToast('Satuan berhasil ditambahkan.');
+            onClose();
+        } catch (err) {
+            setError(err.message);
+        } finally {
+            setSaving(false);
+        }
+    };
+    return <Modal title="Tambah Satuan" onClose={onClose}>
+        <form onSubmit={handleSubmit} style={{ display: 'grid', gap: 16 }}>
+            {error && <p role="alert">{error}</p>}
+            <div className="form-group"><label htmlFor="new-unit-name">Nama Satuan</label><input id="new-unit-name" autoFocus className="form-control" maxLength={120} value={name} onChange={(event) => setName(event.target.value)} placeholder="Contoh: Kilogram atau Porsi" /></div>
+            <div className="form-group"><label htmlFor="new-unit-code">Kode Satuan (maksimal 3 huruf dan 3 angka)</label><input id="new-unit-code" className="form-control" maxLength={6} value={code} onChange={(event) => setCode(event.target.value)} placeholder="Contoh: KG, BKS, atau UNT001" /></div>
+            <div className="form-group"><label htmlFor="new-unit-dimension">Jenis Satuan</label><select id="new-unit-dimension" className="form-control" value={dimension} onChange={(event) => setDimension(event.target.value)}>
+                <option value="MASS">Berat</option><option value="VOLUME">Volume</option><option value="COUNT">Jumlah</option><option value="LENGTH">Panjang</option><option value="OTHER">Lainnya</option>
+            </select></div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}><Button light onClick={onClose}>Batal</Button><Button type="submit" disabled={saving}>{saving ? 'Menyimpan...' : 'Simpan Satuan'}</Button></div>
+        </form>
+    </Modal>;
+}
+
+const INGREDIENT_MODE_EXISTING = 'Bahan Sudah Ada';
+const INGREDIENT_MODE_NEW = 'Bahan Baru';
+
+function CreateIngredientModal({ ingredient = null, existingIngredients = [], onClose, onSuccess, showToast }) {
+    const [mode, setMode] = useState(!ingredient && existingIngredients.length ? INGREDIENT_MODE_EXISTING : INGREDIENT_MODE_NEW);
+    const [existingId, setExistingId] = useState('');
+    const [name, setName] = useState(ingredient?.name || '');
+    const [quantity, setQuantity] = useState(ingredient ? String(ingredient.physical_quantity) : '');
+    const [unitId, setUnitId] = useState(ingredient?.base_unit_id || '');
+    const [units, setUnits] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState('');
+    useEffect(() => {
+        if (ingredient) {
+            setUnits([{ ...ingredient.base_unit, id: ingredient.base_unit_id }]);
+            setLoading(false);
+            return;
+        }
+        let cancelled = false;
+        const loadUnits = async () => {
+            const rows = [];
+            let page = 1;
+            let response;
+            do {
+                response = await api.units.list({ active: 1, per_page: 100, page });
+                rows.push(...(response.data || []));
+                page += 1;
+            } while (response.meta?.last_page >= page);
+            if (!cancelled) setUnits(rows);
+        };
+        loadUnits().catch((err) => { if (!cancelled) setError(err.message); }).finally(() => { if (!cancelled) setLoading(false); });
+        return () => { cancelled = true; };
+    }, [ingredient]);
+    const isRestock = !ingredient && mode === INGREDIENT_MODE_EXISTING;
+    const selectedExisting = existingIngredients.find((item) => item.id === existingId);
+    const handleRestock = async () => {
+        if (!selectedExisting) { setError('Pilih bahan baku yang akan ditambah stoknya.'); return; }
+        if (!quantity.trim() || !Number.isFinite(Number(quantity)) || Number(quantity) <= 0) { setError('Jumlah tambahan wajib diisi dan harus lebih dari 0.'); return; }
+        setSaving(true);
+        setError('');
+        try {
+            await api.inventory.receipt({
+                ingredient_id: selectedExisting.id,
+                source_quantity: Number(quantity),
+                source_unit_id: selectedExisting.base_unit_id,
+                reason: 'Penambahan stok dari form Bahan Baku',
+            });
+            showToast(`Stok ${selectedExisting.name} bertambah ${Number(quantity)} ${selectedExisting.base_unit?.code || ''}.`);
+            onSuccess();
+        } catch (err) {
+            setError(err.message);
+        } finally {
+            setSaving(false);
+        }
+    };
+    const handleSubmit = async (event) => {
+        event.preventDefault();
+        if (isRestock) { await handleRestock(); return; }
+        if (!name.trim() || !unitId) { setError('Nama bahan dan satuan dasar wajib diisi.'); return; }
+        if (!quantity.trim() || !Number.isFinite(Number(quantity)) || Number(quantity) < 0) { setError('Jumlah stok awal wajib diisi dan tidak boleh negatif.'); return; }
+        setSaving(true);
+        setError('');
+        try {
+            if (ingredient) {
+                await api.ingredients.update(ingredient.id, { name: name.trim(), physical_quantity: Number(quantity) });
+            } else {
+                await api.ingredients.create({ name: name.trim(), base_unit_id: unitId, initial_quantity: Number(quantity), active: true });
+            }
+            showToast(ingredient ? 'Bahan baku berhasil diperbarui.' : 'Bahan baku ditambahkan dan tersedia untuk resep.');
+            onSuccess();
+        } catch (err) {
+            setError(err.message);
+        } finally {
+            setSaving(false);
+        }
+    };
+    return <Modal title={ingredient ? 'Edit Bahan Baku' : 'Tambah Bahan Baku'} onClose={onClose}>
+        <form onSubmit={handleSubmit} style={{ display: 'grid', gap: 16 }}>
+            {!ingredient && existingIngredients.length > 0 && <Tabs options={[INGREDIENT_MODE_EXISTING, INGREDIENT_MODE_NEW]} setValue={(value) => { setMode(value); setError(''); setQuantity(''); }} value={mode} />}
+            {isRestock ? <>
+                <p>Pilih bahan yang sudah terdaftar, lalu masukkan jumlah yang ditambahkan. Stok tercatat sebagai penerimaan barang.</p>
+                {error && <p role="alert">{error}</p>}
+                <div className="form-group"><label htmlFor="restock-ingredient">Bahan Baku</label><select id="restock-ingredient" autoFocus className="form-control" value={existingId} onChange={(event) => setExistingId(event.target.value)}>
+                    <option value="">Pilih bahan baku</option>{existingIngredients.map((item) => <option key={item.id} value={item.id}>{item.name} ({item.code}) · tersedia {formatQty(item.available_quantity)} {item.base_unit?.code || ''}</option>)}
+                </select></div>
+                <div className="form-group"><label htmlFor="restock-quantity">Jumlah Tambahan{selectedExisting ? ` (${selectedExisting.base_unit?.code || ''})` : ''}</label><input id="restock-quantity" className="form-control" type="number" min="0" step={10 ** -(selectedExisting?.base_unit?.decimal_places ?? 3)} value={quantity} onChange={(event) => setQuantity(event.target.value)} /></div>
+                {selectedExisting && Number(quantity) > 0 && <p role="status">Tersedia bebas: {formatQty(selectedExisting.available_quantity)} → <b>{formatQty(Number(selectedExisting.available_quantity || 0) + Number(quantity))} {selectedExisting.base_unit?.code || ''}</b>. Stok fisik gudang: {formatQty(selectedExisting.physical_quantity)} → {formatQty(Number(selectedExisting.physical_quantity || 0) + Number(quantity))} {selectedExisting.base_unit?.code || ''} (termasuk {formatQty(selectedExisting.allocated_quantity)} {selectedExisting.base_unit?.code || ''} yang sudah dialokasikan ke pesanan).</p>}
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}><Button light onClick={onClose}>Batal</Button><Button type="submit" disabled={saving}>{saving ? 'Menyimpan...' : 'Tambah Stok'}</Button></div>
+            </> : <>
+            <p>{ingredient ? `Kode: ${ingredient.code}. Satuan dasar tetap agar riwayat stok konsisten.` : 'Kode bahan dibuat otomatis. Masukkan jumlah stok awal sesuai satuan dasar.'}</p>
+            {error && <p role="alert">{error}</p>}
+            {loading && <p role="status">Memuat satuan...</p>}
+            {!loading && !units.length && <p>Belum ada satuan. Tutup form ini, lalu pilih Tambah Satuan.</p>}
+            <div className="form-group"><label htmlFor="new-ingredient-name">Nama Bahan Baku</label><input id="new-ingredient-name" autoFocus className="form-control" maxLength={120} value={name} onChange={(event) => setName(event.target.value)} placeholder="Contoh: Daging Ayam" /></div>
+            <div className="form-group"><label htmlFor="new-ingredient-unit">Satuan Dasar</label><select id="new-ingredient-unit" disabled={loading || !!ingredient} className="form-control" value={unitId} onChange={(event) => setUnitId(event.target.value)}>
+                <option value="">{loading ? 'Memuat satuan...' : 'Pilih satuan'}</option>{units.map((unit) => <option key={unit.id} value={unit.id}>{unit.name} ({unit.code})</option>)}
+            </select></div>
+            <div className="form-group"><label htmlFor="new-ingredient-quantity">{ingredient ? 'Jumlah Stok Fisik' : 'Jumlah Stok Awal'}{unitId ? ` (${units.find((unit) => unit.id === unitId)?.code || ''})` : ''}</label><input id="new-ingredient-quantity" className="form-control" type="number" min={ingredient?.allocated_quantity || 0} step={10 ** -(units.find((unit) => unit.id === unitId)?.decimal_places ?? 3)} value={quantity} onChange={(event) => setQuantity(event.target.value)} /></div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}><Button light onClick={onClose}>Batal</Button><Button type="submit" disabled={saving || loading || !units.length}>{saving ? 'Menyimpan...' : 'Simpan Bahan Baku'}</Button></div>
+            </>}
+        </form>
+    </Modal>;
+}
+
+
+// 7. RECIPES VIEW
+function Recipes({ showToast }) {
+    const [menus, setMenus] = useState([]);
+    const [selectedMenu, setSelectedMenu] = useState(null);
+    const [recipeVersions, setRecipeVersions] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [showCreateModal, setShowCreateModal] = useState(false);
+    const [showRecipeModal, setShowRecipeModal] = useState(false);
+    const [recipesLoading, setRecipesLoading] = useState(false);
+    const [activating, setActivating] = useState(false);
+
+    const loadMenus = useCallback(async () => {
+        setLoading(true);
+        try {
+            const res = await api.menus.list({ per_page: 50 });
+            const list = res.data || [];
+            setMenus(list);
+            if (list.length > 0) {
+                setSelectedMenu(list[0]);
+            }
+        } catch (err) {
+            showToast(err.message, 'error');
+        } finally {
+            setLoading(false);
+        }
+    }, [showToast]);
+
+    useEffect(() => {
+        loadMenus();
+    }, [loadMenus]);
+
+    useEffect(() => {
+        if (!selectedMenu) return;
+        setRecipesLoading(true);
+        setRecipeVersions([]);
+        let cancelled = false;
+        api.menus.recipes(selectedMenu.id).then((res) => {
+            if (!cancelled) setRecipeVersions(res.data || []);
+        }).catch((err) => {
+            if (!cancelled) showToast(err.message, 'error');
+        }).finally(() => {
+            if (!cancelled) setRecipesLoading(false);
+        });
+        return () => { cancelled = true; };
+    }, [selectedMenu, showToast]);
+
+    const activeVersion = recipeVersions[0];
+
+    const activateRecipe = async () => {
+        setActivating(true);
+        try {
+            const res = await api.menus.activateRecipe(selectedMenu.id, activeVersion.id);
+            setRecipeVersions((versions) => versions.map((version) => version.id === res.data.id ? res.data : { ...version, active: false }));
+            showToast('Resep berhasil diaktifkan.');
+        } catch (err) {
+            showToast(err.message, 'error');
+        } finally {
+            setActivating(false);
+        }
+    };
+
+    return (
+        <>
+            <Heading
+                action={
+                    <Button onClick={() => setShowCreateModal(true)}>
+                        <Icons.Plus style={{ width: 17, height: 17 }} />
+                        <span>Tambah Menu Baru</span>
+                    </Button>
+                }
+                eyebrow="STANDARISASI MENU & RESEP"
+                subtitle="Kelola takaran gramasi bahan baku yang otomatis dialokasikan saat pemesanan."
+                title="Manajemen Resep & Komposisi"
+            />
+
+            <div className="policy">
+                <Icons.Recipes style={{ width: 24, height: 24, color: 'var(--primary-700)', flexShrink: 0, marginTop: 2 }} />
+                <div>
+                    <h3 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 4px', color: 'var(--primary-900)' }}>
+                        Kebijakan Riwayat Resep & Keamanan Pesanan
+                    </h3>
+                    <p style={{ margin: 0, fontSize: 13.5, color: 'var(--text-secondary)' }}>
+                        Setiap pesanan mengunci versi resep saat transaksi terjadi. Perubahan takaran di masa depan tidak akan merusak riwayat transaksi lama.
+                    </p>
+                </div>
+            </div>
+
+            <div className="recipes">
+                <section>
+                    <div className="panel-head">
+                        <h2>Daftar Hidangan Restoran ({menus.length})</h2>
+                    </div>
+                    <Panel style={{ padding: '12px' }}>
+                        {menus.map((m) => {
+                            const isSelected = selectedMenu?.id === m.id;
+                            return (
+                                <button
+                                    key={m.id}
+                                    onClick={() => setSelectedMenu(m)}
+                                    style={{
+                                        width: '100%',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: 14,
+                                        padding: '14px 16px',
+                                        borderRadius: '10px',
+                                        border: isSelected ? '1px solid var(--primary-500)' : '1px solid transparent',
+                                        background: isSelected ? 'var(--primary-50)' : 'transparent',
+                                        cursor: 'pointer',
+                                        textAlign: 'left',
+                                        marginBottom: 6,
+                                        transition: 'all 0.15s ease',
+                                    }}
+                                    type="button"
+                                >
+                                    <div style={{ fontSize: 24 }}>🍛</div>
+                                    <div style={{ flex: 1 }}>
+                                        <b style={{ color: isSelected ? 'var(--primary-800)' : 'var(--text-primary)', fontSize: 14.5 }}>{m.name}</b>
+                                        <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Kode: {m.code}</div>
+                                    </div>
+                                    <Badge tone={m.active ? 'mint' : 'gray'}>{m.active ? 'Aktif' : 'Non-aktif'}</Badge>
+                                </button>
+                            );
+                        })}
+                    </Panel>
+                </section>
+
+                <section>
+                    <div className="panel-head" style={{ flexWrap: 'wrap', gap: 10 }}>
+                        <h2>Komposisi Resep: {selectedMenu?.name || 'Pilih Menu'}</h2>
+                        <Button disabled={!selectedMenu || recipesLoading || activating} onClick={() => setShowRecipeModal(true)}>Tambah Resep</Button>
+                    </div>
+                    <Panel style={{ marginTop: 12 }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 16 }}>
+                            <div className="form-group">
+                                <label>Hasil Takaran (Yield)</label>
+                                <input className="form-control" readOnly value={activeVersion ? `${activeVersion.yield_quantity} ${activeVersion.yield_unit?.name || ''}` : 'Belum ada resep'} />
+                            </div>
+                            <div className="form-group">
+                                <label>Tipe Takaran</label>
+                                <input className="form-control" readOnly value={activeVersion?.recipe_type || 'Belum ada resep'} />
+                            </div>
+                        </div>
+
+                        <h3 style={{ fontSize: 15, margin: '14px 0 10px', display: 'flex', justifyContent: 'space-between' }}>
+                            <span>{activeVersion ? `Komposisi Bahan Baku (Versi ${activeVersion.version_no})` : 'Komposisi Bahan Baku'}</span>
+                            {activeVersion && <Badge tone={activeVersion.active ? 'mint' : 'gray'}>{activeVersion.active ? 'Resep Aktif' : 'Belum Aktif'}</Badge>}
+                        </h3>
+
+                        {recipesLoading && <p role="status">Memuat resep...</p>}
+                        {activeVersion && !activeVersion.active && <Button disabled={activating} onClick={activateRecipe}>{activating ? 'Mengaktifkan...' : 'Aktifkan Resep'}</Button>}
+
+                        {activeVersion?.items?.map((it) => (
+                            <div className="recipe-ingredient-row" key={it.id}>
+                                <b>{it.ingredient?.name || 'Bahan'}</b>
+                                <input className="form-control" readOnly style={{ padding: '6px 10px', textAlign: 'right' }} value={it.quantity} />
+                                <span style={{ color: 'var(--text-muted)', fontSize: 12.5 }}>{it.unit?.code || it.unit?.name}</span>
+                                <span style={{ textAlign: 'center' }}>🔒</span>
+                            </div>
+                        ))}
+
+                        {(!activeVersion || !activeVersion.items?.length) && (
+                            <div style={{ textAlign: 'center', padding: '30px', color: 'var(--text-muted)', fontSize: 13 }}>
+                                Belum ada rincian bahan pada resep aktif ini.
+                            </div>
+                        )}
+                    </Panel>
+                </section>
+            </div>
+
+            {showCreateModal && (
+                <CreateMenuModal
+                    onClose={() => setShowCreateModal(false)}
+                    onSuccess={() => { setShowCreateModal(false); loadMenus(); }}
+                    showToast={showToast}
+                />
+            )}
+            {showRecipeModal && selectedMenu && (
+                <CreateRecipeModal
+                    menu={selectedMenu}
+                    onClose={() => setShowRecipeModal(false)}
+                    onSuccess={(version) => {
+                        setRecipeVersions((versions) => [version, ...versions]);
+                        setShowRecipeModal(false);
+                    }}
+                    showToast={showToast}
+                />
+            )}
+        </>
+    );
+}
+
+// Create Menu Modal
+function CreateRecipeModal({ menu, onClose, onSuccess, showToast }) {
+    const [ingredients, setIngredients] = useState([]);
+    const [units, setUnits] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState('');
+    const [saving, setSaving] = useState(false);
+    const [recipeType, setRecipeType] = useState('PER_PORTION');
+    const [yieldQuantity, setYieldQuantity] = useState('1');
+    const [yieldUnitId, setYieldUnitId] = useState('');
+    const [items, setItems] = useState([{ ingredient_id: '', quantity: '' }]);
+
+    useEffect(() => {
+        let cancelled = false;
+        const loadAll = async (list) => {
+            const rows = [];
+            let page = 1;
+            let response;
+            do {
+                response = await list({ active: 1, per_page: 100, page });
+                rows.push(...(response.data || []));
+                page += 1;
+            } while (response.meta?.last_page >= page);
+            return rows;
+        };
+        Promise.all([loadAll(api.ingredients.list), loadAll(api.units.list)]).then(([ingredientList, unitList]) => {
+            if (cancelled) return;
+            setIngredients(ingredientList);
+            setUnits(unitList);
+            setYieldUnitId(unitList.find((unit) => unit.dimension === 'COUNT')?.id || unitList[0]?.id || '');
+        }).catch((err) => {
+            if (!cancelled) setError(err.message);
+        }).finally(() => {
+            if (!cancelled) setLoading(false);
+        });
+        return () => { cancelled = true; };
+    }, []);
+
+    const updateItem = (index, values) => setItems((rows) => rows.map((row, rowIndex) => rowIndex === index ? { ...row, ...values } : row));
+    const handleSubmit = async (event) => {
+        event.preventDefault();
+        if (!Number.isFinite(Number(yieldQuantity)) || !(Number(yieldQuantity) > 0)) {
+            setError('Jumlah hasil harus lebih dari nol. Untuk satu porsi, isi 1.');
+            document.getElementById('recipe-yield')?.focus();
+            return;
+        }
+        if (!yieldUnitId || items.some((item) => !item.ingredient_id || !Number.isFinite(Number(item.quantity)) || !(Number(item.quantity) > 0))) {
+            setError('Pilih bahan dan satuan hasil, lalu isi semua jumlah lebih dari nol.');
+            return;
+        }
+        if (new Set(items.map((item) => item.ingredient_id)).size !== items.length) {
+            setError('Bahan yang sama cukup ditambahkan sekali.');
+            return;
+        }
+        setSaving(true);
+        setError('');
+        try {
+            const response = await api.menus.createRecipe(menu.id, {
+                recipe_type: recipeType,
+                yield_quantity: Number(yieldQuantity),
+                yield_unit_id: yieldUnitId,
+                items: items.map((item) => ({ ...item, quantity: Number(item.quantity), unit_id: ingredients.find((ingredient) => ingredient.id === item.ingredient_id).base_unit_id })),
+            });
+            showToast('Resep disimpan. Aktifkan resep agar digunakan untuk pesanan.');
+            onSuccess(response.data);
+        } catch (err) {
+            setError(err.message);
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    return (
+        <Modal title={`Tambah Resep: ${menu.name}`} onClose={onClose}>
+            {loading ? <p role="status">Memuat bahan dan satuan...</p> : (
+                <form onSubmit={handleSubmit} style={{ display: 'grid', gap: 16 }}>
+                    {(!ingredients.length || !units.length) && <p>Bahan baku dan satuan belum tersedia. Tambahkan data bahan baku dan satuan terlebih dahulu.</p>}
+                    <div className="form-group">
+                        <label htmlFor="recipe-type">Tipe Takaran</label>
+                        <select id="recipe-type" autoFocus className="form-control" value={recipeType} onChange={(event) => setRecipeType(event.target.value)}>
+                            <option value="PER_PORTION">Per porsi</option>
+                            <option value="PER_BATCH">Per sekali masak</option>
+                        </select>
+                    </div>
+                    <div className="form-group">
+                        <label htmlFor="recipe-yield">Jumlah Hasil</label>
+                        <input id="recipe-yield" className="form-control" type="number" min="0" step="any" aria-describedby="recipe-yield-help" value={yieldQuantity} onChange={(event) => setYieldQuantity(event.target.value)} />
+                        <small id="recipe-yield-help">Isi 1 untuk satu porsi. Untuk sekali masak, isi jumlah hasil masakan. Jumlah harus lebih dari nol.</small>
+                    </div>
+                    <div className="form-group">
+                        <label htmlFor="recipe-yield-unit">Satuan Hasil</label>
+                        <select id="recipe-yield-unit" className="form-control" value={yieldUnitId} onChange={(event) => setYieldUnitId(event.target.value)}>
+                            <option value="">Pilih satuan</option>
+                            {units.map((unit) => <option key={unit.id} value={unit.id}>{unit.name} ({unit.code})</option>)}
+                        </select>
+                    </div>
+                    {items.map((item, index) => {
+                        const ingredient = ingredients.find((row) => row.id === item.ingredient_id);
+                        return <fieldset key={index} style={{ border: 0, padding: 0, minWidth: 0, display: 'grid', gap: 10 }}>
+                            <legend>Bahan {index + 1}</legend>
+                            <label htmlFor={`recipe-ingredient-${index}`}>Bahan Baku</label>
+                            <select id={`recipe-ingredient-${index}`} className="form-control" value={item.ingredient_id} onChange={(event) => updateItem(index, { ingredient_id: event.target.value })}>
+                                <option value="">Pilih bahan</option>
+                                {ingredients.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
+                            </select>
+                            <label htmlFor={`recipe-quantity-${index}`}>Jumlah{ingredient ? ` (${ingredient.base_unit?.code || ingredient.base_unit?.name || ''})` : ''}</label>
+                            <input id={`recipe-quantity-${index}`} className="form-control" type="number" min="0" step="any" value={item.quantity} onChange={(event) => updateItem(index, { quantity: event.target.value })} />
+                            {items.length > 1 && <Button light disabled={saving} onClick={() => setItems((rows) => rows.filter((_, rowIndex) => rowIndex !== index))}>Hapus Bahan {index + 1}</Button>}
+                        </fieldset>;
+                    })}
+                    <Button light disabled={saving || !ingredients.length} onClick={() => setItems((rows) => [...rows, { ingredient_id: '', quantity: '' }])}>Tambah Bahan</Button>
+                    {error && <p role="alert">{error}</p>}
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 10 }}>
+                        <Button light onClick={onClose}>Batal</Button>
+                        <Button type="submit" disabled={saving || !ingredients.length || !units.length}>{saving ? 'Menyimpan...' : 'Simpan Resep'}</Button>
+                    </div>
+                </form>
+            )}
+        </Modal>
+    );
+}
+
+function CreateMenuModal({ onClose, onSuccess, showToast }) {
+    const [name, setName] = useState('');
+    const [saving, setSaving] = useState(false);
+
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        if (!name.trim()) {
+            showToast('Nama hidangan wajib diisi!', 'error');
+            return;
+        }
+
+        setSaving(true);
+        try {
+            await api.menus.create({
+                name: name.trim(),
+                active: true,
+            });
+            showToast('Menu baru berhasil ditambahkan!');
+            onSuccess();
+        } catch (err) {
+            showToast(err.message, 'error');
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    return (
+        <Modal onClose={onClose} title="Tambah Menu Hidangan Baru">
+            <form onSubmit={handleSubmit} style={{ display: 'grid', gap: '16px' }}>
+                <p>Kode menu dibuat otomatis saat menu disimpan.</p>
+
+                <div className="form-group">
+                    <label htmlFor="new-menu-name">Nama Hidangan *</label>
+                    <input
+                        id="new-menu-name"
+                        autoFocus
+                        className="form-control"
+                        maxLength={120}
+                        onChange={(e) => setName(e.target.value)}
+                        placeholder="Contoh: Nasi Liwet Sunda Komplit"
+                        value={name}
+                    />
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '10px' }}>
+                    <Button light onClick={onClose}>Batal</Button>
+                    <Button disabled={saving} type="submit">
+                        {saving ? 'Menyimpan...' : '✓ Simpan Menu'}
+                    </Button>
+                </div>
+            </form>
+        </Modal>
+    );
+}
+
+// 8. REPORTS VIEW
+function Reports({ onSelectOrder }) {
+    const [data, setData] = useState(null);
+    const [orders, setOrders] = useState([]);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        setLoading(true);
+        Promise.all([
+            api.reports.operations().catch(() => null),
+            api.orders.list({ per_page: 10 }).catch(() => ({ data: [] })),
+        ]).then(([reportRes, ordersRes]) => {
+            setData(reportRes);
+            setOrders(ordersRes?.data || []);
+            setLoading(false);
+        });
+    }, []);
+
+    const kpi = data?.kpi || {};
+    const distribution = data?.distribution || {};
+    const usage = data?.materials?.usage || [];
+
+    const totalOrdersDist = (distribution.direct_orders || 0) + (distribution.catering_orders || 0);
+    const directPct = totalOrdersDist ? Math.round((distribution.direct_orders / totalOrdersDist) * 100) : 50;
+    const cateringPct = 100 - directPct;
+
+    return (
+        <>
+            <Heading
+                action={
+                    <Button light onClick={() => window.print()}>
+                        <Icons.Reports style={{ width: 16, height: 16 }} />
+                        <span>Cetak Laporan</span>
+                    </Button>
+                }
+                eyebrow="LAPORAN BULANAN REAL-TIME"
+                subtitle="Evaluasi kepatuhan operasional, pemakaian bahan baku, dan distribusi pesanan."
+                title="Laporan Operasional"
+            />
+
+            <Stats>
+                <Stat detail="Transaksi berhasil" icon={<Icons.Check style={{ width: 22, height: 22 }} />} label="Pesanan Selesai" value={kpi.completed_orders || 0} />
+                <Stat detail="Dibatalkan" icon={<Icons.AlertTriangle style={{ width: 22, height: 22 }} />} label="Pesanan Dibatalkan" tone="red" value={kpi.cancelled_orders || 0} />
+                <Stat detail="Sedang dimasak" icon={<Icons.Kitchen style={{ width: 22, height: 22 }} />} label="Dalam Proses" tone="blue" value={kpi.in_preparation_orders || 0} />
+                <Stat detail="Estimasi omset berjalan" icon={<Icons.TrendingUp style={{ width: 22, height: 22 }} />} label="Total Pendapatan" value={rupiah(kpi.total_revenue || 0)} />
+            </Stats>
+
+            <div className="charts">
+                <Panel>
+                    <div className="panel-head">
+                        <h2>Akumulasi Pemakaian Bahan Baku (Usage)</h2>
+                        <small style={{ color: 'var(--text-muted)' }}>Buku Besar Transaksi</small>
+                    </div>
+                    {usage.map((u) => {
+                        const pct = Math.min(100, Math.max(12, Math.round(u.total_quantity * 4)));
+                        return (
+                            <div className="usage-bar" key={u.ingredient_id}>
+                                <div className="usage-bar-header">
+                                    <b>{u.ingredient_name}</b>
+                                    <span style={{ color: 'var(--primary-700)', fontWeight: 600 }}>
+                                        {u.total_quantity} {u.base_unit}
+                                    </span>
+                                </div>
+                                <div className="progress-track">
+                                    <div className="progress-fill" style={{ width: `${pct}%` }} />
+                                </div>
+                            </div>
+                        );
+                    })}
+                    {usage.length === 0 && !loading && (
+                        <div style={{ textAlign: 'center', padding: '30px', color: 'var(--text-muted)', fontSize: 13 }}>
+                            Belum ada riwayat pemakaian bahan baku yang tercatat di periode ini.
+                        </div>
+                    )}
+                </Panel>
+
+                <Panel>
+                    <div className="panel-head">
+                        <h2>Distribusi Tipe Layanan</h2>
+                    </div>
+                    <div style={{ textAlign: 'center', padding: '24px 0' }}>
+                        <div style={{
+                            width: 140,
+                            height: 140,
+                            borderRadius: '50%',
+                            border: '10px solid var(--primary-100)',
+                            borderTopColor: 'var(--primary-600)',
+                            margin: '0 auto 16px',
+                            display: 'grid',
+                            placeItems: 'center',
+                        }}>
+                            <div>
+                                <b style={{ fontSize: 24, display: 'block', color: 'var(--text-primary)' }}>{totalOrdersDist}</b>
+                                <small style={{ color: 'var(--text-muted)' }}>Total Order</small>
+                            </div>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'center', gap: 20, fontSize: 13 }}>
+                            <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                                <span style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--primary-600)' }} />
+                                Langsung: <b>{directPct}%</b>
+                            </span>
+                            <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                                <span style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--primary-200)' }} />
+                                Katering: <b>{cateringPct}%</b>
+                            </span>
+                        </div>
+                    </div>
+                </Panel>
+            </div>
+
+            <Panel>
+                <div className="panel-head">
+                    <h2>Transaksi Terkini</h2>
+                </div>
+                <OrderTable orders={orders} onSelectOrder={onSelectOrder} />
+            </Panel>
+        </>
+    );
+}
+
+const formatPhone = (phone) => (phone ? `0${String(phone).replace(/^62/, '')}`.replace(/(\d{4})(?=\d)/g, '$1 ') : '-');
+
+function WhatsAppContact({ showToast }) {
+    const [setting, setSetting] = useState(null);
+    const [phone, setPhone] = useState('');
+    const [loading, setLoading] = useState(true);
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState('');
+
+    const loadSetting = useCallback(async () => {
+        setLoading(true);
+        try {
+            const res = await api.settings.whatsapp();
+            setSetting(res.data);
+            setPhone(formatPhone(res.data.phone));
+        } catch (err) {
+            setError(err.message);
+        } finally {
+            setLoading(false);
+        }
+    }, []);
+
+    useEffect(() => { loadSetting(); }, [loadSetting]);
+
+    const handleSubmit = async (event) => {
+        event.preventDefault();
+        if (!phone.trim()) { setError('Nomor WhatsApp wajib diisi.'); return; }
+        setSaving(true);
+        setError('');
+        try {
+            const res = await api.settings.updateWhatsapp({ phone: phone.trim() });
+            setSetting(res.data);
+            setPhone(formatPhone(res.data.phone));
+            showToast(`Nomor WhatsApp warung diganti ke ${formatPhone(res.data.phone)}. Webhook memakai nomor ini mulai sekarang.`);
+        } catch (err) {
+            setError(err.message);
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    return (
+        <>
+            <Heading
+                eyebrow="PENGATURAN WHATSAPP"
+                title="Nomor WhatsApp Warung"
+                subtitle="Nomor ini dipakai webhook untuk menerima pesanan otomatis dan untuk tombol chat warung."
+            />
+            <Panel className="whatsapp-contact">
+                <Icons.WhatsApp width={36} height={36} aria-hidden="true" />
+                {loading ? <p role="status">Memuat pengaturan...</p> : <>
+                    <h2>{formatPhone(setting?.phone)}</h2>
+                    {setting && (setting.gateway_phone
+                        ? (setting.gateway_matches
+                            ? <Badge tone="green">Gateway WhatsApp terhubung ke nomor ini</Badge>
+                            : <p role="alert">Gateway WhatsApp sedang login dengan nomor {formatPhone(setting.gateway_phone)}, bukan nomor warung. Pesan masuk akan diabaikan sampai nomor warung dilogin di gateway (scan QR di GOWA).</p>)
+                        : <p role="alert">Gateway WhatsApp tidak terhubung atau belum login. Pesanan WhatsApp tidak akan masuk.</p>)}
+                    <form onSubmit={handleSubmit} style={{ display: 'grid', gap: 12, width: '100%', maxWidth: 420, textAlign: 'left' }}>
+                        {error && <p role="alert">{error}</p>}
+                        <div className="form-group"><label htmlFor="whatsapp-phone">Ganti Nomor WhatsApp</label><input id="whatsapp-phone" className="form-control" inputMode="tel" maxLength={20} value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="Contoh: 0812 3456 7890" /></div>
+                        <Button type="submit" disabled={saving}>{saving ? 'Menyimpan...' : 'Simpan Nomor'}</Button>
+                    </form>
+                    {setting?.phone && <a className="btn" href={`https://wa.me/${setting.phone}`} target="_blank" rel="noopener noreferrer">Buka WhatsApp Warung</a>}
+                    <p>Format pesanan otomatis: <b>Pesan Nasi Ayam Bakar 2</b>. Nama menu harus sesuai daftar menu aktif dan stok bahan harus cukup.</p>
+                </>}
+            </Panel>
+        </>
+    );
+}
+
+// MAIN DASHBOARD APP CONTAINER
+const pages = {
+    summary: Summary,
+    orders: Orders,
+    kitchen: Kitchen,
+    whatsapp: WhatsAppContact,
+    'new-order': NewOrder,
+    catering: Catering,
+    inventory: Inventory,
+    recipes: Recipes,
+    reports: Reports,
+};
+
+
+export default function DashboardApp() {
+    const current = () => window.location.hash.slice(1) || 'summary';
+    const [page, setPage] = useState(current);
+    const [selectedOrderId, setSelectedOrderId] = useState(null);
+    const [toasts, setToasts] = useState([]);
+    const [user, setUser] = useState(() => (typeof window !== 'undefined' ? window.__INITIAL_USER__ : null));
+
+    const showToast = useCallback((message, type = 'success') => {
+        const id = Date.now() + Math.random();
+        setToasts((prev) => [...prev, { id, message, type }]);
+        setTimeout(() => {
+            setToasts((prev) => prev.filter((t) => t.id !== id));
+        }, 4000);
+    }, []);
+
+    useEffect(() => {
+        if (!user) {
+            api.auth.me().then((res) => {
+                setUser(res.data);
+            }).catch(() => {
+                api.auth.login('admin@silihasih.com', 'password').then((res) => {
+                    setUser(res.data);
+                }).catch(() => {});
+            });
+        }
+    }, [user]);
+
+    useEffect(() => {
+        const fn = () => setPage(current());
+        window.addEventListener('hashchange', fn);
+        return () => window.removeEventListener('hashchange', fn);
+    }, []);
+
+    const handleSwitchUser = async (email) => {
+        try {
+            const res = await api.auth.login(email, 'password');
+            setUser(res.data);
+            showToast(`Beralih ke akun ${res.data.name} (${res.data.roles?.[0]?.name})!`);
+        } catch (err) {
+            showToast(err.message, 'error');
+        }
+    };
+
+    const handleLogout = async () => {
+        try {
+            await api.auth.logout();
+            setUser(null);
+            showToast('Anda telah logout dari sesi.');
+        } catch (err) {
+            showToast(err.message, 'error');
+        }
+    };
+
+    const PageComponent = useMemo(() => pages[page] || Summary, [page]);
+
+    return (
+        <Layout
+            onLogout={handleLogout}
+            onSwitchUser={handleSwitchUser}
+            page={page}
+            user={user}
+        >
+            <PageComponent
+                onSelectOrder={(id) => setSelectedOrderId(id)}
+                showToast={showToast}
+            />
+
+            {selectedOrderId && (
+                <OrderDetailModal
+                    onClose={() => setSelectedOrderId(null)}
+                    onRefresh={() => {}}
+                    orderId={selectedOrderId}
+                    showToast={showToast}
+                />
+            )}
+
+            <ToastContainer toasts={toasts} />
+        </Layout>
+    );
+}

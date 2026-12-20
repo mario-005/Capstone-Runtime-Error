@@ -27,7 +27,7 @@ return new class extends Migration
             );
 
             CREATE TABLE user_roles (
-                user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
                 role_id TEXT NOT NULL REFERENCES roles(id) ON DELETE RESTRICT,
                 PRIMARY KEY (user_id, role_id)
             );
@@ -55,7 +55,7 @@ return new class extends Migration
                 to_unit_id TEXT NOT NULL REFERENCES units(id) ON DELETE RESTRICT,
                 factor NUMERIC NOT NULL CHECK (factor > 0),
                 source_note TEXT NOT NULL,
-                verified_by TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+                verified_by UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
                 verified_at TEXT NOT NULL,
                 active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
                 CHECK (from_unit_id <> to_unit_id)
@@ -78,7 +78,7 @@ return new class extends Migration
                 yield_quantity NUMERIC NOT NULL CHECK (yield_quantity > 0),
                 yield_unit_id TEXT NOT NULL REFERENCES units(id) ON DELETE RESTRICT,
                 active INTEGER NOT NULL DEFAULT 0 CHECK (active IN (0, 1)),
-                created_by TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+                created_by UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
                 created_at TEXT NOT NULL,
                 UNIQUE (menu_id, version_no)
             );
@@ -94,13 +94,13 @@ return new class extends Migration
 
             CREATE TABLE idempotency_keys (
                 id TEXT PRIMARY KEY,
-                user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+                user_id UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
                 scope TEXT NOT NULL,
                 request_key TEXT NOT NULL,
                 fingerprint TEXT NOT NULL CHECK (length(fingerprint) = 64),
                 status TEXT NOT NULL CHECK (status IN ('PROCESSING', 'COMPLETED', 'FAILED')),
                 response_code INTEGER,
-                response_json TEXT CHECK (response_json IS NULL OR json_valid(response_json)),
+                response_json JSON,
                 created_at TEXT NOT NULL,
                 expires_at TEXT NOT NULL,
                 UNIQUE (user_id, scope, request_key)
@@ -120,12 +120,12 @@ return new class extends Migration
                 ),
                 payment_status TEXT CHECK (payment_status IN ('UNPAID', 'PARTIAL', 'PAID', 'REFUNDED')),
                 notes TEXT,
-                created_by TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+                created_by UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
                 confirmed_at TEXT,
                 ready_at TEXT,
                 handed_over_at TEXT,
                 cancelled_at TEXT,
-                cancelled_by TEXT REFERENCES users(id) ON DELETE RESTRICT,
+                cancelled_by UUID REFERENCES users(id) ON DELETE RESTRICT,
                 cancellation_reason TEXT,
                 lock_version INTEGER NOT NULL DEFAULT 0 CHECK (lock_version >= 0),
                 created_at TEXT NOT NULL,
@@ -193,7 +193,7 @@ return new class extends Migration
                 production_id TEXT NOT NULL REFERENCES productions(id) ON DELETE RESTRICT,
                 order_item_id TEXT NOT NULL REFERENCES order_items(id) ON DELETE RESTRICT,
                 quantity NUMERIC NOT NULL CHECK (quantity > 0),
-                recorded_by TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+                recorded_by UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
                 recorded_at TEXT NOT NULL,
                 reason TEXT
             );
@@ -207,7 +207,7 @@ return new class extends Migration
                 conversion_factor NUMERIC NOT NULL CHECK (conversion_factor > 0),
                 quantity NUMERIC NOT NULL CHECK (quantity > 0),
                 reason TEXT,
-                created_by TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+                created_by UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
                 idempotency_key_id TEXT NOT NULL UNIQUE REFERENCES idempotency_keys(id) ON DELETE RESTRICT,
                 created_at TEXT NOT NULL
             );
@@ -225,7 +225,7 @@ return new class extends Migration
                 reference_number TEXT,
                 reference_type TEXT,
                 reference_id TEXT,
-                created_by TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+                created_by UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
                 idempotency_key_id TEXT UNIQUE REFERENCES idempotency_keys(id) ON DELETE RESTRICT,
                 created_at TEXT NOT NULL
             );
@@ -245,7 +245,7 @@ return new class extends Migration
                         'READY', 'HANDED_OVER', 'CANCELLED'
                     )
                 ),
-                changed_by TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+                changed_by UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
                 changed_at TEXT NOT NULL,
                 reason TEXT
             );
@@ -261,20 +261,20 @@ return new class extends Migration
                 to_status TEXT NOT NULL CHECK (
                     to_status IN ('NOT_STARTED', 'IN_PROGRESS', 'PARTIAL', 'COMPLETED', 'CANCELLED')
                 ),
-                changed_by TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+                changed_by UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
                 changed_at TEXT NOT NULL,
                 reason TEXT
             );
 
             CREATE TABLE audit_logs (
                 id TEXT PRIMARY KEY,
-                actor_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+                actor_id UUID REFERENCES users(id) ON DELETE SET NULL,
                 request_id TEXT,
                 action TEXT NOT NULL,
                 entity_type TEXT NOT NULL,
                 entity_id TEXT NOT NULL,
-                before_json TEXT CHECK (before_json IS NULL OR json_valid(before_json)),
-                after_json TEXT CHECK (after_json IS NULL OR json_valid(after_json)),
+                before_json JSON,
+                after_json JSON,
                 created_at TEXT NOT NULL
             );
 
