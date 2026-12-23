@@ -6,12 +6,10 @@ services:
       context: .
       dockerfile: Dockerfile
     command: >-
-      sh -c "composer install --no-interaction &&
+      sh -c "if [ ! -f vendor/autoload.php ]; then composer install --no-interaction; fi &&
       php artisan migrate --force &&
-      php artisan serve --host=0.0.0.0 --port=8000"
-    depends_on:
-      db:
-        condition: service_healthy
+      php artisan db:seed --force &&
+      php artisan serve --host=0.0.0.0 --port=8000 --no-reload"
     environment:
       APP_ENV: local
       APP_DEBUG: "true"
@@ -21,9 +19,23 @@ services:
       DB_PORT: 5432
       DB_DATABASE: ${DB_DATABASE:-silih_asih}
       DB_USERNAME: ${DB_USERNAME:-silih_asih}
-      DB_PASSWORD: ${DB_PASSWORD:-silih_asih_dev}
+      DB_PASSWORD: ${DB_PASSWORD:-secret}
+      DB_SSLMODE: prefer
+      LARAVEL_SAIL: 1
+      PHP_CLI_SERVER_WORKERS: 4
+      WHATSAPP_WEBHOOK_SECRET: ${WHATSAPP_WEBHOOK_SECRET:-silih_asih_secret_key_wa_2026}
+      WHATSAPP_GATEWAY_URL: http://whatsapp:3000
     ports:
       - "${APP_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1:8000/up"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
     volumes:
       - .:/var/www/html
 
@@ -36,27 +48,48 @@ services:
       VITE_APP_NAME: ${APP_NAME:-Silih Asih}
     ports:
       - "${VITE_PORT:-5173}:5173"
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1:5173/@vite/client"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
     volumes:
       - .:/var/www/html
       - node_modules:/var/www/html/node_modules
     working_dir: /var/www/html
 
   db:
-    image: postgres:18-alpine
+    image: postgres:16-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_DB: ${DB_DATABASE:-silih_asih}
       POSTGRES_USER: ${DB_USERNAME:-silih_asih}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-silih_asih_dev}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-secret}
+    ports:
+      - "${FORWARD_DB_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-silih_asih} -d ${DB_DATABASE:-silih_asih}"]
       interval: 5s
       timeout: 5s
-      retries: 10
+      retries: 5
+
+  whatsapp:
+    image: ghcr.io/aldinokemal/go-whatsapp-web-multidevice:v9.5.0
+    restart: unless-stopped
     ports:
-      - "${DB_FORWARD_PORT:-5432}:5432"
+      - "${WHATSAPP_PORT:-3000}:3000"
+    environment:
+      WHATSAPP_WEBHOOK: ${WHATSAPP_WEBHOOK:-http://app:8000/api/v1/integrations/whatsapp/webhook}
+      WHATSAPP_WEBHOOK_EVENTS: message
+      WHATSAPP_WEBHOOK_SECRET: ${WHATSAPP_WEBHOOK_SECRET:-}
+      WHATSAPP_CHAT_STORAGE: "false"
     volumes:
-      - postgres_data:/var/lib/postgresql
+      - whatsapp_storages:/app/storages
 
 volumes:
+  pgdata:
   node_modules:
-  postgres_data:
+  whatsapp_storages:

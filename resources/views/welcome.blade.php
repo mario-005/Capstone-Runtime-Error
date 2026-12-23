@@ -10,6 +10,11 @@
         @fonts
         @viteReactRefresh
         @vite(['resources/css/app.css', 'resources/js/app.jsx'])
+
+        <script>
+            window.__INITIAL_USER__ = @json(Auth::user()?->load('roles'));
+            window.__CSRF_TOKEN__ = "{{ csrf_token() }}";
+        </script>
     </head>
     <body>
         <div id="app"></div>

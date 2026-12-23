@@ -130,3 +130,9 @@ Before relying on a package's API, confirm its installed version:
 - Run `vendor/bin/phpunit` to call the test runner directly. It accepts the same file path and `--filter=testName` arguments.
 
 </laravel-boost-guidelines>
+<!-- antislop:start -->
+## antislop
+For UI, copy, people, mobile layout, or code comments work, read `antislop.md` (core) and then the skill for the task:
+- UI / visual: `C:/Users/ASUS/.gemini/config/skills/antislop/SKILL.md`
+Before starting, follow the core's "Two Usage Modes" section: explicit session instruction first, then global preference, then ask.
+<!-- antislop:end -->

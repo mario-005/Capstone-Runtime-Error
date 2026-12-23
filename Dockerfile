@@ -3,7 +3,7 @@ FROM php:8.4-cli-alpine
 RUN apk add --no-cache \
         git \
         icu-dev \
-        libpq-dev \
+        postgresql-dev \
         oniguruma-dev \
         unzip \
     && docker-php-ext-install intl mbstring pdo_pgsql
