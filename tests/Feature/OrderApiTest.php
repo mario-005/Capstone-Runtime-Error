@@ -68,7 +68,7 @@ class OrderApiTest extends TestCase
                 [
                     'menu_id' => $menu->id,
                     'quantity' => 4,
-                    'unit_price' => 20000,
+                    'unit_price' => 25000,
                 ],
             ],
         ]);
@@ -92,6 +92,35 @@ class OrderApiTest extends TestCase
             'ingredient_id' => $ayam->id,
             'rounded_quantity' => 1.0,
         ]);
+    }
+
+    public function test_order_uses_menu_price_and_keeps_it_after_price_changes(): void
+    {
+        $clerk = $this->userWithRole(RoleCode::OrderClerk);
+        $menu = Menu::factory()->create(['price' => 28000]);
+        RecipeVersion::factory()->create(['menu_id' => $menu->id, 'active' => true]);
+        $payload = fn (array $item): array => [
+            'order_type' => 'DIRECT',
+            'target_at' => now()->addMinutes(20)->toISOString(),
+            'items' => [['menu_id' => $menu->id, 'quantity' => 2, ...$item]],
+        ];
+
+        $orderId = $this->actingAs($clerk)->postJson('/api/v1/orders', $payload([]))
+            ->assertCreated()
+            ->assertJsonPath('data.items.0.unit_price', 28000)
+            ->json('data.id');
+
+        $this->actingAs($clerk)->postJson('/api/v1/orders', $payload(['unit_price' => 1000]))
+            ->assertUnprocessable()->assertJsonValidationErrors('items.0.unit_price');
+
+        $menu->update(['price' => 30000]);
+        $this->assertDatabaseHas('order_items', ['order_id' => $orderId, 'unit_price' => 28000]);
+
+        $menu->update(['price' => null]);
+        $this->actingAs($clerk)->postJson('/api/v1/orders', $payload([]))
+            ->assertUnprocessable()->assertJsonValidationErrors('items.0.menu_id');
+
+        $this->assertDatabaseCount('orders', 1);
     }
 
     public function test_confirm_order_reserves_allocation_and_updates_ingredient_allocated_quantity(): void
@@ -160,8 +189,8 @@ class OrderApiTest extends TestCase
         $daging = Ingredient::factory()->create([
             'name' => 'Daging Sapi',
             'base_unit_id' => $kg->id,
-            'physical_quantity' => 3.0,
-            'allocated_quantity' => 2.0, // available only 1.0 kg
+            'physical_quantity' => 7.0,
+            'allocated_quantity' => 2.0, // available 5.0 kg when the draft is created
         ]);
 
         $menu = Menu::factory()->create();
@@ -186,6 +215,9 @@ class OrderApiTest extends TestCase
         ]);
         $orderId = $draft->json('data.id');
 
+        // Stock drops after the draft was created: only 1 kg remains available
+        $daging->forceFill(['physical_quantity' => 3.0])->save();
+
         // Confirming with allow_shortage = false must fail with 422
         $this->actingAs($clerk)->postJson("/api/v1/orders/{$orderId}/confirm", [
             'lock_version' => 0,
@@ -203,6 +235,45 @@ class OrderApiTest extends TestCase
         $daging->refresh();
         $this->assertEquals(3.0, (float) $daging->allocated_quantity);
         $this->assertEquals(0.0, (float) $daging->available_quantity);
+    }
+
+    public function test_create_order_fails_when_ingredient_stock_is_insufficient(): void
+    {
+        $clerk = $this->userWithRole(RoleCode::OrderClerk);
+        $portion = Unit::factory()->create();
+        $kg = Unit::factory()->create();
+
+        $daging = Ingredient::factory()->create([
+            'name' => 'Daging Sapi',
+            'base_unit_id' => $kg->id,
+            'physical_quantity' => 3.0,
+            'allocated_quantity' => 2.0,
+        ]);
+
+        $menu = Menu::factory()->create();
+        $recipe = RecipeVersion::factory()->create([
+            'menu_id' => $menu->id,
+            'yield_unit_id' => $portion->id,
+            'active' => true,
+        ]);
+
+        RecipeItem::factory()->create([
+            'recipe_version_id' => $recipe->id,
+            'ingredient_id' => $daging->id,
+            'quantity' => 1.0,
+            'unit_id' => $kg->id,
+        ]);
+
+        $this->actingAs($clerk)->postJson('/api/v1/orders', [
+            'order_type' => 'DIRECT',
+            'customer_name' => 'Meja 3',
+            'target_at' => now()->addMinutes(20)->toISOString(),
+            'items' => [['menu_id' => $menu->id, 'quantity' => 2]],
+        ])->assertUnprocessable()
+            ->assertJsonFragment(['message' => "Pesanan tidak dapat dibuat karena stok bahan baku tidak mencukupi: 'Daging Sapi' (tersedia: 1 {$kg->code}, dibutuhkan: 2 {$kg->code})."]);
+
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertDatabaseCount('order_requirements', 0);
     }
 
     public function test_canceling_order_releases_reserved_allocation(): void

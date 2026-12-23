@@ -4,6 +4,8 @@ namespace App\Models;
 
 use Database\Factories\OrderFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -64,6 +66,68 @@ class Order extends Model
     public function allocations(): HasMany
     {
         return $this->hasMany(MaterialAllocation::class);
+    }
+
+    /**
+     * @return HasOne<OrderDelivery, $this>
+     */
+    public function delivery(): HasOne
+    {
+        return $this->hasOne(OrderDelivery::class);
+    }
+
+    /**
+     * @return HasMany<Payment, $this>
+     */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class)->orderBy('paid_at');
+    }
+
+    public function totalAmount(): float
+    {
+        return round($this->items->sum(
+            fn (OrderItem $item): float => (float) $item->quantity * (float) $item->unit_price,
+        ), 2);
+    }
+
+    public function paidAmount(): float
+    {
+        return round((float) $this->payments->sum('amount'), 2);
+    }
+
+    /**
+     * Orders marked PAID before payments were recorded have no payment rows, so they owe nothing.
+     */
+    public function remainingAmount(): float
+    {
+        return $this->payment_status === 'PAID'
+            ? 0.0
+            : max(0.0, round($this->totalAmount() - $this->paidAmount(), 2));
+    }
+
+    /**
+     * An order is late once its hand-over, or the current time while it is still open, passes the target time.
+     */
+    public function isLate(): bool
+    {
+        if (in_array($this->order_status, ['DRAFT', 'CANCELLED'], true) || $this->target_at === null) {
+            return false;
+        }
+
+        return ($this->handed_over_at ?? now())->greaterThan($this->target_at);
+    }
+
+    /**
+     * @param  Builder<Order>  $query
+     */
+    #[Scope]
+    protected function late(Builder $query): void
+    {
+        $query->whereNotIn('order_status', ['DRAFT', 'CANCELLED'])
+            ->where(fn (Builder $query) => $query
+                ->whereColumn('handed_over_at', '>', 'target_at')
+                ->orWhere(fn (Builder $query) => $query->whereNull('handed_over_at')->where('target_at', '<', now())));
     }
 
     /**

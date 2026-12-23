@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
-#[Fillable(['code', 'name', 'active'])]
+#[Fillable(['code', 'name', 'price', 'active'])]
 class Menu extends Model
 {
     /** @use HasFactory<MenuFactory> */
@@ -37,6 +37,6 @@ class Menu extends Model
      */
     protected function casts(): array
     {
-        return ['active' => 'boolean'];
+        return ['price' => 'decimal:2', 'active' => 'boolean'];
     }
 }

@@ -41,6 +41,9 @@ class DatabaseSchemaTest extends TestCase
             'production_status_histories',
             'idempotency_keys',
             'audit_logs',
+            'order_deliveries',
+            'payments',
+            'expenses',
         ];
 
         foreach ($tables as $table) {

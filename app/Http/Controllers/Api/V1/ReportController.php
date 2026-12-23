@@ -3,10 +3,14 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\CashFlowRequest;
+use App\Models\Expense;
 use App\Models\Order;
+use App\Models\Payment;
 use App\Models\StockMovement;
 use App\RoleCode;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
@@ -32,6 +36,9 @@ class ReportController extends Controller
         $completedOrders = (clone $ordersQuery)->whereIn('order_status', ['READY', 'HANDED_OVER'])->count();
         $cancelledOrders = (clone $ordersQuery)->where('order_status', 'CANCELLED')->count();
         $inPreparationOrders = (clone $ordersQuery)->whereIn('order_status', ['IN_PREPARATION', 'PARTIALLY_FULFILLED'])->count();
+
+        $lateOrders = (clone $ordersQuery)->late()->count();
+        $onTimeOrders = (clone $ordersQuery)->where('order_status', 'HANDED_OVER')->whereColumn('handed_over_at', '<=', 'target_at')->count();
 
         // Revenue calculation from non-cancelled orders
         $orderIds = (clone $ordersQuery)->where('order_status', '!=', 'CANCELLED')->pluck('id');
@@ -85,6 +92,8 @@ class ReportController extends Controller
                 'completed_orders' => $completedOrders,
                 'cancelled_orders' => $cancelledOrders,
                 'in_preparation_orders' => $inPreparationOrders,
+                'late_orders' => $lateOrders,
+                'on_time_orders' => $onTimeOrders,
                 'total_revenue' => (float) $totalRevenue,
             ],
             'distribution' => [
@@ -95,6 +104,47 @@ class ReportController extends Controller
                 'usage' => $materialUsageSummary,
                 'waste' => $materialWasteSummary,
             ],
+        ]);
+    }
+
+    /**
+     * Money received minus operational expenses for a range of business days. Not an accounting profit statement.
+     */
+    public function cashFlow(CashFlowRequest $request): JsonResponse
+    {
+        if (! $request->user()->hasRole(RoleCode::OwnerAdmin)) {
+            throw new AccessDeniedHttpException('Hanya pengelola yang dapat melihat arus kas.');
+        }
+
+        $from = $request->string('from')->toString();
+        $to = $request->string('to')->toString();
+        $timezone = config('app.business_timezone');
+
+        $incomeByMethod = Payment::query()
+            ->where('paid_at', '>=', Carbon::parse($from, $timezone)->startOfDay()->utc())
+            ->where('paid_at', '<', Carbon::parse($to, $timezone)->addDay()->startOfDay()->utc())
+            ->toBase()
+            ->selectRaw('payment_method, SUM(amount) AS total')
+            ->groupBy('payment_method')
+            ->pluck('total', 'payment_method')
+            ->map(fn (mixed $total): float => (float) $total);
+
+        $expenseByCategory = Expense::query()
+            ->whereBetween('expense_date', [$from, $to])
+            ->toBase()
+            ->selectRaw('category, SUM(amount) AS total')
+            ->groupBy('category')
+            ->pluck('total', 'category')
+            ->map(fn (mixed $total): float => (float) $total);
+
+        $income = round($incomeByMethod->sum(), 2);
+        $expense = round($expenseByCategory->sum(), 2);
+
+        return response()->json([
+            'period' => ['from' => $from, 'to' => $to],
+            'income' => ['total' => $income, 'by_method' => (object) $incomeByMethod->all()],
+            'expense' => ['total' => $expense, 'by_category' => (object) $expenseByCategory->all()],
+            'net' => round($income - $expense, 2),
         ]);
     }
 }

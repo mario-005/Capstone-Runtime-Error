@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\CancelOrderRequest;
 use App\Http\Requests\Api\V1\ConfirmOrderRequest;
 use App\Http\Requests\Api\V1\StoreOrderRequest;
+use App\Http\Requests\Api\V1\UpdateOrderRequest;
 use App\Http\Resources\OrderResource;
 use App\Models\Order;
 use App\Services\OrderService;
@@ -25,7 +26,7 @@ class OrderController extends Controller
         Gate::authorize('viewAny', Order::class);
 
         $query = Order::query()
-            ->with(['items.requirements', 'allocations'])
+            ->with(['items.requirements', 'allocations', 'delivery.courier'])
             ->orderByDesc('created_at');
 
         if (request()->filled('q')) {
@@ -80,9 +81,24 @@ class OrderController extends Controller
                 'items.requirements.sourceUnit',
                 'items.requirements.baseUnit',
                 'items.requirements.ingredient',
-                'allocations.ingredient',
+                'allocations.ingredient.baseUnit',
+                'production.usages',
+                'payments.recorder',
+                'delivery.courier',
             ]),
         );
+    }
+
+    public function update(UpdateOrderRequest $request, Order $order): OrderResource
+    {
+        Gate::authorize('update', $order);
+
+        return new OrderResource($this->orderService->updateOrder(
+            order: $order,
+            actor: $request->user(),
+            data: $request->validated(),
+            lockVersion: $request->integer('lock_version'),
+        ));
     }
 
     public function confirm(ConfirmOrderRequest $request, Order $order): OrderResource

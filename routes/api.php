@@ -1,10 +1,13 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\DeliveryController;
+use App\Http\Controllers\Api\V1\ExpenseController;
 use App\Http\Controllers\Api\V1\IngredientController;
 use App\Http\Controllers\Api\V1\InventoryController;
 use App\Http\Controllers\Api\V1\MenuController;
 use App\Http\Controllers\Api\V1\OrderController;
+use App\Http\Controllers\Api\V1\PaymentController;
 use App\Http\Controllers\Api\V1\ProductionController;
 use App\Http\Controllers\Api\V1\RecipeVersionController;
 use App\Http\Controllers\Api\V1\ReportController;
@@ -47,7 +50,7 @@ Route::prefix('v1')->group(function () use ($authenticatedRoles): void {
         Route::post('menus/{menu}/recipe-versions/{recipeVersion}/activate', [RecipeVersionController::class, 'activate'])
             ->name('menus.recipe-versions.activate');
 
-        Route::apiResource('orders', OrderController::class)->only(['index', 'store', 'show']);
+        Route::apiResource('orders', OrderController::class)->only(['index', 'store', 'show', 'update']);
         Route::post('orders/{order}/confirm', [OrderController::class, 'confirm'])
             ->name('orders.confirm');
         Route::post('orders/{order}/cancel', [OrderController::class, 'cancel'])
@@ -65,6 +68,19 @@ Route::prefix('v1')->group(function () use ($authenticatedRoles): void {
             ->name('orders.production.ready');
         Route::post('orders/{order}/hand-over', [ProductionController::class, 'handOver'])
             ->name('orders.hand-over');
+
+        Route::get('deliveries', [DeliveryController::class, 'index'])
+            ->name('deliveries.index');
+        Route::put('orders/{order}/delivery', [DeliveryController::class, 'save'])
+            ->name('orders.delivery.save');
+        Route::post('orders/{order}/delivery/start', [DeliveryController::class, 'start'])
+            ->name('orders.delivery.start');
+        Route::post('orders/{order}/delivery/complete', [DeliveryController::class, 'complete'])
+            ->name('orders.delivery.complete');
+
+        Route::post('orders/{order}/payments', [PaymentController::class, 'store'])
+            ->name('orders.payments.store');
+        Route::apiResource('expenses', ExpenseController::class)->only(['index', 'store', 'update']);
 
         Route::get('inventory/balances', [InventoryController::class, 'balances'])
             ->name('inventory.balances');
@@ -87,5 +103,7 @@ Route::prefix('v1')->group(function () use ($authenticatedRoles): void {
 
         Route::get('reports/operations', [ReportController::class, 'operations'])
             ->name('reports.operations');
+        Route::get('reports/cash-flow', [ReportController::class, 'cashFlow'])
+            ->name('reports.cash-flow');
     });
 });

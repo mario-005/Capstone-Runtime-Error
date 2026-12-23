@@ -8,4 +8,5 @@ enum RoleCode: string
     case OrderClerk = 'ORDER_CLERK';
     case Kitchen = 'KITCHEN';
     case Inventory = 'INVENTORY';
+    case Delivery = 'DELIVERY';
 }

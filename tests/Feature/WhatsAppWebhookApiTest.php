@@ -30,7 +30,7 @@ class WhatsAppWebhookApiTest extends TestCase
 
     public function test_valid_message_creates_order_and_deducts_ingredients_once_on_retries(): void
     {
-        $menu = Menu::factory()->create(['code' => 'AYAM', 'name' => 'Ayam Bakar']);
+        $menu = Menu::factory()->create(['code' => 'AYAM', 'name' => 'Ayam Bakar', 'price' => 28000]);
         $unit = Unit::factory()->create(['dimension' => 'COUNT']);
         $ingredient = Ingredient::factory()->create(['base_unit_id' => $unit->id, 'physical_quantity' => 10, 'allocated_quantity' => 0]);
         $recipe = RecipeVersion::factory()->create(['menu_id' => $menu->id, 'active' => true, 'yield_quantity' => 1, 'yield_unit_id' => $unit->id]);
@@ -49,7 +49,7 @@ class WhatsAppWebhookApiTest extends TestCase
         $production = Production::query()->where('order_id', $order->id)->sole();
         $this->assertSame('IN_PROGRESS', $production->production_status);
 
-        $this->assertDatabaseHas('order_items', ['order_id' => $order->id, 'menu_id' => $menu->id, 'quantity' => 3, 'unit_price' => null]);
+        $this->assertDatabaseHas('order_items', ['order_id' => $order->id, 'menu_id' => $menu->id, 'quantity' => 3, 'unit_price' => 28000]);
         $this->assertDatabaseHas('order_requirements', ['ingredient_id' => $ingredient->id, 'required_quantity' => 3]);
         $this->assertDatabaseHas('ingredients', ['id' => $ingredient->id, 'physical_quantity' => 7, 'allocated_quantity' => 0]);
 

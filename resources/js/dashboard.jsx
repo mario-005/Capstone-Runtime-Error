@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useCallback } from 'react';
-import { api } from './lib/api';
+import { api, createIdempotencyKey } from './lib/api';
 
 // Ultra-sharp SVG Icon System
 const Icons = {
@@ -134,6 +134,19 @@ const Icons = {
             <polygon points="22 2 15 22 11 13 2 9 22 2" />
         </svg>
     ),
+    Delivery: (props) => (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+            <path d="M14 18V6a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h1M15 18H9M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14" />
+            <circle cx="17" cy="18" r="2" />
+            <circle cx="7" cy="18" r="2" />
+        </svg>
+    ),
+    Finance: (props) => (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+            <rect width="20" height="14" x="2" y="5" rx="2" />
+            <path d="M2 10h20M6 15h4" />
+        </svg>
+    ),
 };
 
 const nav = [
@@ -142,10 +155,31 @@ const nav = [
     ['kitchen', Icons.Kitchen, 'Dapur (KDS)'],
     ['whatsapp', Icons.WhatsApp, 'WhatsApp Warung'],
     ['catering', Icons.Catering, 'Katering'],
+    ['delivery', Icons.Delivery, 'Pengantaran', ['OWNER_ADMIN', 'ORDER_CLERK', 'DELIVERY']],
     ['inventory', Icons.Inventory, 'Bahan Baku'],
     ['recipes', Icons.Recipes, 'Menu & Resep'],
+    ['finance', Icons.Finance, 'Keuangan', ['OWNER_ADMIN']],
     ['reports', Icons.Reports, 'Laporan'],
 ];
+
+/** Roles arrive as codes from the API and as objects from the first page load. */
+const hasRole = (user, codes) => (user?.roles || []).some((role) => codes.includes(role?.code || role));
+
+const ROLE_LABELS = {
+    OWNER_ADMIN: 'Owner / Admin',
+    ORDER_CLERK: 'Penerima Pesanan',
+    KITCHEN: 'Dapur',
+    INVENTORY: 'Persediaan',
+    DELIVERY: 'Pengantaran',
+};
+
+const roleLabel = (user) => {
+    const role = user?.roles?.[0];
+    return ROLE_LABELS[role?.code || role] || 'Petugas ERP';
+};
+
+const PAYMENT_METHODS = { CASH: 'Tunai', TRANSFER: 'Transfer', QRIS: 'QRIS' };
+const EXPENSE_CATEGORIES = { INGREDIENT: 'Belanja bahan', VEHICLE: 'Perawatan kendaraan', OTHER: 'Operasional lain' };
 
 const rupiah = (value) => `Rp ${Number(value || 0).toLocaleString('id-ID')}`;
 const go = (page) => { window.location.hash = page; };
@@ -183,6 +217,21 @@ function getStatusBadge(status) {
         case 'HANDED_OVER': return { label: 'Selesai', tone: 'mint' };
         case 'CANCELLED': return { label: 'Dibatalkan', tone: 'red' };
         default: return { label: status || 'Unknown', tone: 'gray' };
+    }
+}
+
+function getOrderBadge(order) {
+    if (order.delivery?.delivery_status === 'IN_TRANSIT') return { label: 'Dalam Pengantaran', tone: 'blue' };
+    if (order.delivery?.delivery_status === 'DELIVERED') return { label: 'Telah Diterima', tone: 'mint' };
+    return getStatusBadge(order.order_status);
+}
+
+function getPaymentBadge(status) {
+    switch (status) {
+        case 'PAID': return { label: 'Lunas', tone: 'green' };
+        case 'PARTIAL': return { label: 'Dibayar Sebagian', tone: 'yellow' };
+        case 'REFUNDED': return { label: 'Dikembalikan', tone: 'gray' };
+        default: return { label: 'Belum Bayar', tone: 'red' };
     }
 }
 
@@ -275,8 +324,8 @@ function Stat({ detail, icon, label, tone = '', value, trend = '' }) {
     );
 }
 
-function Stats({ children }) {
-    return <div className="stats">{children}</div>;
+function Stats({ children, style }) {
+    return <div className="stats" style={style}>{children}</div>;
 }
 
 function Panel({ children, className = '', style }) {
@@ -360,8 +409,8 @@ function Layout({ page, user, onSwitchUser, onLogout, children }) {
         setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
     };
 
-    const roleName = user?.roles?.[0]?.name || 'Petugas ERP';
-    const userName = user?.name || 'Budi Santoso';
+    const roleName = roleLabel(user);
+    const userName = user?.name || 'Bang Ajiz';
     const initials = userName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase();
 
     return (
@@ -387,7 +436,7 @@ function Layout({ page, user, onSwitchUser, onLogout, children }) {
                 </button>
 
                 <nav aria-label="Navigasi utama">
-                    {nav.map(([id, IconComponent, label]) => {
+                    {nav.filter(([, , , roles]) => !roles || hasRole(user, roles)).map(([id, IconComponent, label]) => {
                         const isActive = (page === 'new-order' ? 'orders' : page) === id;
                         return (
                             <button
@@ -520,10 +569,11 @@ function Layout({ page, user, onSwitchUser, onLogout, children }) {
 // User Switcher Modal for Demo / RBAC testing
 function UserSwitcherModal({ currentEmail, onClose, onSwitch, onLogout }) {
     const demoUsers = [
-        { email: 'admin@silihasih.com', name: 'Budi Santoso', role: 'Owner / Admin', badge: 'Full Akses' },
-        { email: 'kasir@silihasih.com', name: 'Siti Rahma', role: 'Kasir (Order Clerk)', badge: 'Input & Serah Pesanan' },
-        { email: 'dapur@silihasih.com', name: 'Chef Joko', role: 'Dapur (Kitchen KDS)', badge: 'Antrean & Masak' },
-        { email: 'gudang@silihasih.com', name: 'Rian Logistik', role: 'Persediaan (Inventory)', badge: 'Stok & Penerimaan' },
+        { email: 'admin@silihasih.com', name: 'Bang Ajiz', role: 'Owner / Admin', badge: 'Full Akses' },
+        { email: 'kasir@silihasih.com', name: 'Teh Indah', role: 'Kasir (Order Clerk)', badge: 'Pesanan & Pembayaran' },
+        { email: 'dapur@silihasih.com', name: 'Mama Alek', role: 'Dapur (Kitchen KDS)', badge: 'Antrean & Masak' },
+        { email: 'gudang@silihasih.com', name: 'Mama Alek', role: 'Persediaan (Inventory)', badge: 'Stok & Penerimaan' },
+        { email: 'antar@silihasih.com', name: 'Bang Ajiz', role: 'Pengantaran (Delivery)', badge: 'Antar Pesanan' },
     ];
 
     return (
@@ -569,11 +619,403 @@ function UserSwitcherModal({ currentEmail, onClose, onSwitch, onLogout }) {
     );
 }
 
+// Catat pemakaian bahan aktual, lalu tandai pesanan siap
+function FinishCookingModal({ orderId, onClose, onSuccess, showToast }) {
+    const [order, setOrder] = useState(null);
+    const [rows, setRows] = useState([]);
+    const [error, setError] = useState('');
+    const [saving, setSaving] = useState(false);
+
+    useEffect(() => {
+        let cancelled = false;
+        api.orders.get(orderId).then((res) => {
+            if (cancelled) return;
+            const byIngredient = new Map();
+            for (const requirement of (res.data.items || []).flatMap((item) => item.requirements || [])) {
+                const row = byIngredient.get(requirement.ingredient_id) || {
+                    ingredientId: requirement.ingredient_id,
+                    name: requirement.ingredient?.name || 'Bahan',
+                    unitId: requirement.base_unit_id,
+                    unitCode: requirement.base_unit?.code || '',
+                    required: 0,
+                    recorded: 0,
+                    // Kunci tetap selama formulir terbuka, sehingga percobaan ulang tidak memotong stok dua kali.
+                    idempotencyKey: createIdempotencyKey(),
+                };
+                row.required += Number(requirement.rounded_quantity);
+                byIngredient.set(requirement.ingredient_id, row);
+            }
+            for (const usage of (res.data.production?.usages || [])) {
+                const row = byIngredient.get(usage.ingredient_id);
+                if (row) row.recorded += Number(usage.quantity);
+            }
+            setRows([...byIngredient.values()].map((row) => ({
+                ...row,
+                quantity: String(row.recorded > 0 ? 0 : formatQty(row.required)),
+            })));
+            setOrder(res.data);
+        }).catch((err) => {
+            if (!cancelled) setError(err.message);
+        });
+        return () => { cancelled = true; };
+    }, [orderId]);
+
+    const handleClose = () => {
+        if (!saving) onClose();
+    };
+
+    const handleSubmit = async (event) => {
+        event.preventDefault();
+        if (rows.some((row) => row.quantity.trim() === '' || !Number.isFinite(Number(row.quantity)) || Number(row.quantity) < 0)) {
+            setError('Isi jumlah pemakaian setiap bahan dengan angka nol atau lebih.');
+            return;
+        }
+        setSaving(true);
+        setError('');
+        try {
+            for (const row of rows) {
+                if (Number(row.quantity) > 0) {
+                    await api.kitchen.usage(order.id, {
+                        ingredient_id: row.ingredientId,
+                        source_quantity: Number(row.quantity),
+                        source_unit_id: row.unitId,
+                    }, order.lock_version, row.idempotencyKey);
+                }
+            }
+            const current = (await api.orders.get(order.id)).data;
+            for (const item of (current.items || [])) {
+                const unfulfilled = Number(item.quantity) - Number(item.fulfilled_quantity || 0);
+                if (unfulfilled > 0) {
+                    await api.kitchen.fulfillment(order.id, {
+                        order_item_id: item.id,
+                        quantity: unfulfilled,
+                    }, current.lock_version);
+                }
+            }
+            await api.kitchen.ready(order.id, current.lock_version);
+            showToast(`Pemakaian bahan tercatat. Pesanan ${order.order_number} siap disajikan!`);
+            onSuccess();
+        } catch (err) {
+            setError(err.message);
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    return (
+        <Modal onClose={handleClose} title="Catat Pemakaian Bahan">
+            {!order ? <p role={error ? 'alert' : 'status'}>{error || 'Memuat kebutuhan bahan...'}</p> : (
+                <form onSubmit={handleSubmit} style={{ display: 'grid', gap: 16 }}>
+                    <p style={{ margin: 0 }}>
+                        Pesanan <b>{order.order_number}</b>. Sesuaikan dengan jumlah yang benar-benar dipakai. Stok fisik berkurang sebesar angka ini.
+                    </p>
+                    {rows.map((row, index) => (
+                        <div className="form-group" key={row.ingredientId}>
+                            <label htmlFor={`usage-${index}`}>{row.name} ({row.unitCode})</label>
+                            <input
+                                aria-describedby={`usage-help-${index}`}
+                                className="form-control"
+                                disabled={saving}
+                                id={`usage-${index}`}
+                                min="0"
+                                onChange={(event) => setRows((current) => current.map((item, rowIndex) => rowIndex === index ? { ...item, quantity: event.target.value } : item))}
+                                step="any"
+                                type="number"
+                                value={row.quantity}
+                            />
+                            <small id={`usage-help-${index}`}>
+                                Kebutuhan resep: {formatQty(row.required)} {row.unitCode}
+                                {row.recorded > 0 && ` · Sudah tercatat: ${formatQty(row.recorded)} ${row.unitCode}. Isi hanya tambahannya.`}
+                            </small>
+                        </div>
+                    ))}
+                    {error && <p role="alert">{error}</p>}
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 10 }}>
+                        <Button light disabled={saving} onClick={handleClose}>Batal</Button>
+                        <Button disabled={saving} type="submit">{saving ? 'Menyimpan...' : 'Simpan & Tandai Siap'}</Button>
+                    </div>
+                </form>
+            )}
+        </Modal>
+    );
+}
+
 // Order Detail Modal with Action Buttons
-function OrderDetailModal({ orderId, onClose, onRefresh, showToast }) {
+// Tagihan, riwayat pembayaran, dan formulir pencatatan pembayaran
+function PaymentSection({ order, canRecord, onSaved, showToast }) {
+    const billing = order.billing;
+    const [amount, setAmount] = useState('');
+    const [method, setMethod] = useState('CASH');
+    const [error, setError] = useState('');
+    const [saving, setSaving] = useState(false);
+    // Kunci berganti hanya setelah berhasil, sehingga percobaan ulang tidak mencatat pembayaran dua kali.
+    const [idempotencyKey, setIdempotencyKey] = useState(createIdempotencyKey);
+
+    if (!billing) return null;
+
+    const badge = getPaymentBadge(order.payment_status);
+    const canPay = canRecord && order.order_status !== 'CANCELLED' && billing.remaining_amount > 0;
+
+    const handleSubmit = async (event) => {
+        event.preventDefault();
+        if (!(Number(amount) > 0)) {
+            setError('Isi nominal pembayaran lebih dari nol.');
+            return;
+        }
+        setSaving(true);
+        setError('');
+        try {
+            await api.orders.pay(order.id, { amount: Number(amount), payment_method: method }, idempotencyKey);
+            setIdempotencyKey(createIdempotencyKey());
+            setAmount('');
+            showToast('Pembayaran berhasil dicatat.');
+            await onSaved();
+        } catch (err) {
+            setError(err.message);
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    return (
+        <section aria-label="Pembayaran">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+                <h4 style={{ margin: 0, fontSize: '15px' }}>Pembayaran</h4>
+                <Badge tone={badge.tone}>{badge.label}</Badge>
+            </div>
+            <div className="cart-line"><span>Total tagihan</span><b>{rupiah(billing.total_amount)}</b></div>
+            {(order.payments || []).map((payment) => (
+                <div className="cart-line" key={payment.id}>
+                    <span>{PAYMENT_METHODS[payment.payment_method]} · {formatDate(payment.paid_at)} · {payment.recorded_by_name}</span>
+                    <b>− {rupiah(payment.amount)}</b>
+                </div>
+            ))}
+            <div className="cart-line"><b>Sisa tagihan</b><b>{rupiah(billing.remaining_amount)}</b></div>
+            {order.payment_status === 'PAID' && !order.payments?.length && (
+                <small style={{ color: 'var(--text-muted)' }}>Ditandai lunas sebelum pencatatan pembayaran tersedia, sehingga tidak masuk arus kas.</small>
+            )}
+            {order.order_status !== 'CANCELLED' && billing.total_amount <= 0 && (
+                <small style={{ color: 'var(--text-muted)' }}>Harga pesanan belum diisi, sehingga pembayaran belum dapat dicatat.</small>
+            )}
+            {canPay && (
+                <form onSubmit={handleSubmit} style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'end', marginTop: 10 }}>
+                    <div className="form-group" style={{ flex: '1 1 160px' }}>
+                        <label htmlFor="payment-amount">Nominal dibayar (Rp)</label>
+                        <input className="form-control" disabled={saving} id="payment-amount" inputMode="numeric" min="1" onChange={(event) => setAmount(event.target.value)} step="any" type="number" value={amount} />
+                    </div>
+                    <div className="form-group" style={{ flex: '1 1 130px' }}>
+                        <label htmlFor="payment-method">Metode</label>
+                        <select className="form-control" disabled={saving} id="payment-method" onChange={(event) => setMethod(event.target.value)} value={method}>
+                            {Object.entries(PAYMENT_METHODS).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+                        </select>
+                    </div>
+                    <Button light disabled={saving} onClick={() => setAmount(String(billing.remaining_amount))}>Isi Sisa</Button>
+                    <Button disabled={saving} type="submit">{saving ? 'Menyimpan...' : 'Catat Pembayaran'}</Button>
+                </form>
+            )}
+            {error && <p role="alert" style={{ color: 'var(--danger)', margin: '8px 0 0' }}>{error}</p>}
+        </section>
+    );
+}
+
+// Alamat tujuan dan status pengantaran
+function DeliverySection({ order, canEdit, onSaved, showToast }) {
+    const delivery = order.delivery;
+    const [editing, setEditing] = useState(false);
+    const [address, setAddress] = useState(delivery?.address || '');
+    const [contact, setContact] = useState(delivery?.recipient_contact || '');
+    const [error, setError] = useState('');
+    const [saving, setSaving] = useState(false);
+
+    const editable = canEdit
+        && !['HANDED_OVER', 'CANCELLED'].includes(order.order_status)
+        && (!delivery || delivery.delivery_status === 'PENDING');
+
+    if (!delivery && !editable) return null;
+
+    const handleSubmit = async (event) => {
+        event.preventDefault();
+        if (!address.trim() || !contact.trim()) {
+            setError('Alamat tujuan dan kontak penerima wajib diisi.');
+            return;
+        }
+        setSaving(true);
+        setError('');
+        try {
+            await api.deliveries.save(order.id, { address: address.trim(), recipient_contact: contact.trim() }, order.lock_version);
+            showToast('Alamat pengantaran tersimpan.');
+            setEditing(false);
+            await onSaved();
+        } catch (err) {
+            setError(err.message);
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    return (
+        <section aria-label="Pengantaran">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+                <h4 style={{ margin: 0, fontSize: '15px' }}>Pengantaran</h4>
+                {editable && !editing && <Button light onClick={() => setEditing(true)}>{delivery ? 'Ubah Alamat' : 'Tambah Alamat Antar'}</Button>}
+            </div>
+            {editing ? (
+                <form onSubmit={handleSubmit} style={{ display: 'grid', gap: 12 }}>
+                    <div className="form-group">
+                        <label htmlFor="delivery-address">Alamat tujuan</label>
+                        <textarea className="form-control" id="delivery-address" maxLength={500} onChange={(event) => setAddress(event.target.value)} rows="2" value={address} />
+                    </div>
+                    <div className="form-group">
+                        <label htmlFor="delivery-contact">Kontak penerima</label>
+                        <input className="form-control" id="delivery-contact" maxLength={50} onChange={(event) => setContact(event.target.value)} type="tel" value={contact} />
+                    </div>
+                    {error && <p role="alert" style={{ color: 'var(--danger)', margin: 0 }}>{error}</p>}
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+                        <Button light disabled={saving} onClick={() => setEditing(false)}>Batal</Button>
+                        <Button disabled={saving} type="submit">{saving ? 'Menyimpan...' : 'Simpan Alamat'}</Button>
+                    </div>
+                </form>
+            ) : delivery && (
+                <div style={{ fontSize: 14, display: 'grid', gap: 4 }}>
+                    <span>{delivery.address}</span>
+                    <span>Kontak: <b>{delivery.recipient_contact}</b></span>
+                    {delivery.courier_name && <span>Petugas: <b>{delivery.courier_name}</b></span>}
+                    {delivery.dispatched_at && <span>Berangkat: <b>{formatDate(delivery.dispatched_at)}</b></span>}
+                    {delivery.delivered_at && <span>Diterima: <b>{formatDate(delivery.delivered_at)}</b></span>}
+                </div>
+            )}
+        </section>
+    );
+}
+
+function LateBadge({ order }) {
+    return order.is_late ? <Badge tone="red">Terlambat</Badge> : null;
+}
+
+function lockedAllocations(order) {
+    return (order.allocations || []).filter((allocation) => allocation.status !== 'RELEASED');
+}
+
+function toLocalInput(isoStr) {
+    const date = new Date(isoStr);
+    return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
+
+function EditOrderModal({ order, onClose, onSuccess, showToast }) {
+    const initialTarget = toLocalInput(order.target_at);
+    const [customerName, setCustomerName] = useState(order.customer_name || '');
+    const [targetAt, setTargetAt] = useState(initialTarget);
+    const [notes, setNotes] = useState(order.notes || '');
+    const [menus, setMenus] = useState([]);
+    const [cart, setCart] = useState(() => (order.items || []).reduce(
+        (acc, item) => ({ ...acc, [item.menu_id]: (acc[item.menu_id] || 0) + Number(item.quantity) }),
+        {}
+    ));
+    const [error, setError] = useState('');
+    const [saving, setSaving] = useState(false);
+
+    useEffect(() => {
+        api.menus.list({ active: true, per_page: 50 })
+            .then((res) => setMenus(res.data || []))
+            .catch((err) => setError(err.message));
+    }, []);
+
+    // Menus already on the order keep their agreed price and stay listed even when no longer sold.
+    const rows = useMemo(() => {
+        const ordered = new Map((order.items || []).map((item) => [
+            item.menu_id,
+            { id: item.menu_id, name: item.menu_name_snapshot, price: item.unit_price },
+        ]));
+        return [...ordered.values(), ...menus.filter((menu) => !ordered.has(menu.id) && menu.price != null)];
+    }, [menus, order.items]);
+
+    const total = rows.reduce((sum, row) => sum + Number(row.price || 0) * (cart[row.id] || 0), 0);
+
+    const handleSubmit = async (event) => {
+        event.preventDefault();
+        const items = Object.entries(cart)
+            .filter(([, quantity]) => quantity > 0)
+            .map(([menuId, quantity]) => ({ menu_id: menuId, quantity }));
+
+        if (items.length === 0) {
+            setError('Pesanan harus berisi minimal satu menu. Untuk menghapus semuanya, batalkan pesanan.');
+            return;
+        }
+        if (!customerName.trim() || !targetAt) {
+            setError('Nama pelanggan dan waktu target wajib diisi.');
+            return;
+        }
+
+        setSaving(true);
+        setError('');
+        try {
+            await api.orders.update(order.id, {
+                customer_name: customerName.trim(),
+                target_at: targetAt === initialTarget ? order.target_at : new Date(targetAt).toISOString(),
+                notes: notes.trim() || null,
+                items,
+            }, order.lock_version);
+            showToast('Pesanan berhasil diubah dan alokasi bahan diperbarui.');
+            onSuccess();
+        } catch (err) {
+            setError(err.message);
+            setSaving(false);
+        }
+    };
+
+    return (
+        <Modal onClose={onClose} title={`Ubah Pesanan ${order.order_number}`} wide>
+            <form onSubmit={handleSubmit} style={{ display: 'grid', gap: 14 }}>
+                <div className="form-group">
+                    <label htmlFor="edit-order-customer">Nomor Meja / Nama Pelanggan *</label>
+                    <input className="form-control" id="edit-order-customer" maxLength={120} onChange={(event) => setCustomerName(event.target.value)} value={customerName} />
+                </div>
+                <div className="form-group">
+                    <label htmlFor="edit-order-target">Waktu Target Penyajian *</label>
+                    <input className="form-control" id="edit-order-target" onChange={(event) => setTargetAt(event.target.value)} type="datetime-local" value={targetAt} />
+                </div>
+                <div className="form-group">
+                    <label htmlFor="edit-order-notes">Catatan Khusus (Dapur / Alergi)</label>
+                    <textarea className="form-control" id="edit-order-notes" maxLength={1000} onChange={(event) => setNotes(event.target.value)} rows="2" value={notes} />
+                </div>
+
+                <div>
+                    <h4 style={{ margin: '0 0 6px', fontSize: 15 }}>Menu & Porsi</h4>
+                    {rows.map((row) => {
+                        const count = cart[row.id] || 0;
+                        return (
+                            <div key={row.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '8px 0', borderBottom: '1px solid var(--border-subtle)' }}>
+                                <span style={{ fontSize: 14 }}>
+                                    {row.name}
+                                    <small style={{ display: 'block', color: 'var(--text-muted)' }}>{rupiah(row.price)}</small>
+                                </span>
+                                <div className="stepper">
+                                    <button aria-label={`Kurangi ${row.name}`} onClick={() => setCart({ ...cart, [row.id]: Math.max(0, count - 1) })} type="button">−</button>
+                                    <span style={{ minWidth: 20, textAlign: 'center', fontWeight: 600, fontSize: 13 }}>{count}</span>
+                                    <button aria-label={`Tambah ${row.name}`} className="plus" onClick={() => setCart({ ...cart, [row.id]: count + 1 })} type="button">＋</button>
+                                </div>
+                            </div>
+                        );
+                    })}
+                </div>
+
+                <div style={{ textAlign: 'right', fontSize: 16 }}>Total Tagihan: <b>{rupiah(total)}</b></div>
+                {error && <p role="alert" style={{ color: 'var(--danger)', margin: 0 }}>{error}</p>}
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+                    <Button light disabled={saving} onClick={onClose}>Batal</Button>
+                    <Button disabled={saving} type="submit">{saving ? 'Menyimpan...' : 'Simpan Perubahan'}</Button>
+                </div>
+            </form>
+        </Modal>
+    );
+}
+
+function OrderDetailModal({ orderId, onClose, onRefresh, showToast, user }) {
     const [order, setOrder] = useState(null);
     const [loading, setLoading] = useState(true);
     const [actionLoading, setActionLoading] = useState(false);
+    const [finishing, setFinishing] = useState(false);
+    const [editing, setEditing] = useState(false);
 
     const loadOrder = useCallback(async () => {
         setLoading(true);
@@ -594,7 +1036,7 @@ function OrderDetailModal({ orderId, onClose, onRefresh, showToast }) {
     const handleConfirm = async () => {
         setActionLoading(true);
         try {
-            await api.orders.confirm(order.id, order.lock_version, true);
+            await api.orders.confirm(order.id, order.lock_version, false);
             showToast('Pesanan berhasil dikonfirmasi & bahan dialokasikan!');
             await loadOrder();
             onRefresh?.();
@@ -635,30 +1077,6 @@ function OrderDetailModal({ orderId, onClose, onRefresh, showToast }) {
         }
     };
 
-    const handleReady = async () => {
-        setActionLoading(true);
-        try {
-            for (const item of (order.items || [])) {
-                const unfulfilled = Number(item.quantity) - Number(item.fulfilled_quantity || 0);
-                if (unfulfilled > 0) {
-                    await api.kitchen.fulfillment(order.id, {
-                        order_item_id: item.id,
-                        quantity: unfulfilled,
-                    }, order.lock_version);
-                }
-            }
-            const updated = await api.orders.get(order.id);
-            await api.kitchen.ready(order.id, updated.data.lock_version);
-            showToast('Pesanan ditandai siap disajikan / diambil!');
-            await loadOrder();
-            onRefresh?.();
-        } catch (err) {
-            showToast(err.message, 'error');
-        } finally {
-            setActionLoading(false);
-        }
-    };
-
     const handleHandOver = async () => {
         setActionLoading(true);
         try {
@@ -681,7 +1099,41 @@ function OrderDetailModal({ orderId, onClose, onRefresh, showToast }) {
         );
     }
 
-    const badge = getStatusBadge(order.order_status);
+    if (finishing) {
+        return (
+            <FinishCookingModal
+                onClose={() => setFinishing(false)}
+                onSuccess={() => {
+                    setFinishing(false);
+                    loadOrder();
+                    onRefresh?.();
+                }}
+                orderId={order.id}
+                showToast={showToast}
+            />
+        );
+    }
+
+    const reload = async () => {
+        await loadOrder();
+        onRefresh?.();
+    };
+
+    if (editing) {
+        return (
+            <EditOrderModal
+                onClose={() => setEditing(false)}
+                onSuccess={() => {
+                    setEditing(false);
+                    reload();
+                }}
+                order={order}
+                showToast={showToast}
+            />
+        );
+    }
+
+    const badge = getOrderBadge(order);
     const totalAmount = (order.items || []).reduce(
         (sum, item) => sum + (Number(item.quantity) * Number(item.unit_price || 0)),
         0
@@ -699,6 +1151,7 @@ function OrderDetailModal({ orderId, onClose, onRefresh, showToast }) {
                 <div style={{ display: 'flex', gap: '8px' }}>
                     <Badge tone={order.order_type === 'CATERING' ? 'yellow' : 'mint'}>{order.order_type}</Badge>
                     <Badge tone={badge.tone}>{badge.label}</Badge>
+                    <LateBadge order={order} />
                 </div>
             </div>
 
@@ -744,11 +1197,11 @@ function OrderDetailModal({ orderId, onClose, onRefresh, showToast }) {
                 </div>
             </div>
 
-            {order.allocations?.length > 0 && (
+            {lockedAllocations(order).length > 0 && (
                 <div>
                     <h4 style={{ margin: '0 0 10px', fontSize: '15px' }}>Bahan Baku Terkunci di Gudang</h4>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '10px' }}>
-                        {order.allocations.map((alloc) => (
+                        {lockedAllocations(order).map((alloc) => (
                             <div key={alloc.id} style={{ background: 'var(--slate-50)', padding: '12px', borderRadius: '10px', fontSize: '13px', border: '1px solid var(--border-subtle)' }}>
                                 <b style={{ display: 'block', marginBottom: 2 }}>{alloc.ingredient?.name || 'Bahan'}</b>
                                 <div style={{ color: 'var(--primary-700)', fontWeight: 600 }}>
@@ -760,7 +1213,26 @@ function OrderDetailModal({ orderId, onClose, onRefresh, showToast }) {
                 </div>
             )}
 
+            <DeliverySection
+                canEdit={hasRole(user, ['OWNER_ADMIN', 'ORDER_CLERK'])}
+                key={`delivery-${order.lock_version}`}
+                onSaved={reload}
+                order={order}
+                showToast={showToast}
+            />
+
+            <PaymentSection
+                canRecord={hasRole(user, ['OWNER_ADMIN', 'ORDER_CLERK'])}
+                onSaved={reload}
+                order={order}
+                showToast={showToast}
+            />
+
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '16px', flexWrap: 'wrap' }}>
+                {['DRAFT', 'CONFIRMED'].includes(order.order_status) && hasRole(user, ['OWNER_ADMIN', 'ORDER_CLERK']) && (
+                    <Button light disabled={actionLoading} onClick={() => setEditing(true)}>Ubah Pesanan</Button>
+                )}
+
                 {order.order_status === 'DRAFT' && (
                     <>
                         <Button light disabled={actionLoading} onClick={handleCancel}>Batalkan</Button>
@@ -776,10 +1248,14 @@ function OrderDetailModal({ orderId, onClose, onRefresh, showToast }) {
                 )}
 
                 {(order.order_status === 'IN_PREPARATION' || order.order_status === 'PARTIALLY_FULFILLED') && (
-                    <Button disabled={actionLoading} onClick={handleReady}>✓ Tandai Siap Saji</Button>
+                    <Button disabled={actionLoading} onClick={() => setFinishing(true)}>✓ Tandai Siap Saji</Button>
                 )}
 
-                {order.order_status === 'READY' && (
+                {order.order_status === 'READY' && order.delivery && hasRole(user, ['OWNER_ADMIN', 'ORDER_CLERK', 'DELIVERY']) && (
+                    <Button onClick={() => { go('delivery'); onClose(); }}>Buka Menu Pengantaran</Button>
+                )}
+
+                {order.order_status === 'READY' && !order.delivery && (
                     <Button disabled={actionLoading} onClick={handleHandOver}>✓ Serahkan ke Pelanggan</Button>
                 )}
 
@@ -815,7 +1291,8 @@ function OrderTable({ orders = [], onSelectOrder }) {
                 </thead>
                 <tbody>
                     {orders.map((o) => {
-                        const badge = getStatusBadge(o.order_status);
+                        const badge = getOrderBadge(o);
+                        const paymentBadge = getPaymentBadge(o.payment_status);
                         const itemsSummary = (o.items || [])
                             .map((it) => `${it.quantity}x ${it.menu_name_snapshot}`)
                             .join(', ') || '-';
@@ -856,7 +1333,13 @@ function OrderTable({ orders = [], onSelectOrder }) {
                                         {formatTime(o.target_at)}
                                     </span>
                                 </td>
-                                <td><Badge tone={badge.tone}>{badge.label}</Badge></td>
+                                <td>
+                                    <div style={{ display: 'grid', justifyItems: 'start', gap: 6, whiteSpace: 'nowrap' }}>
+                                        <Badge tone={badge.tone}>{badge.label}</Badge>
+                                        <LateBadge order={o} />
+                                        {o.order_status !== 'CANCELLED' && <Badge tone={paymentBadge.tone}>{paymentBadge.label}</Badge>}
+                                    </div>
+                                </td>
                                 <td>
                                     <button className="detail" onClick={() => onSelectOrder(o.id)} type="button">
                                         Detail
@@ -1172,6 +1655,7 @@ function Kitchen({ onSelectOrder, showToast }) {
     const [queue, setQueue] = useState([]);
     const [loading, setLoading] = useState(true);
     const [actingId, setActingId] = useState(null);
+    const [finishingId, setFinishingId] = useState(null);
 
     const loadQueue = useCallback(async () => {
         setLoading(true);
@@ -1202,34 +1686,22 @@ function Kitchen({ onSelectOrder, showToast }) {
         }
     };
 
-    const handleMarkReady = async (order) => {
-        setActingId(order.id);
-        try {
-            for (const item of (order.items || [])) {
-                const unfulfilled = Number(item.quantity) - Number(item.fulfilled_quantity || 0);
-                if (unfulfilled > 0) {
-                    await api.kitchen.fulfillment(order.id, {
-                        order_item_id: item.id,
-                        quantity: unfulfilled,
-                    }, order.lock_version);
-                }
-            }
-            const updated = await api.orders.get(order.id);
-            await api.kitchen.ready(order.id, updated.data.lock_version);
-            showToast(`Pesanan ${order.order_number} telah selesai & siap disajikan!`);
-            await loadQueue();
-        } catch (err) {
-            showToast(err.message, 'error');
-        } finally {
-            setActingId(null);
-        }
-    };
-
     const waitingCards = queue.filter((o) => o.order_status === 'CONFIRMED');
     const cookingCards = queue.filter((o) => ['IN_PREPARATION', 'PARTIALLY_FULFILLED'].includes(o.order_status));
 
     return (
         <>
+            {finishingId && (
+                <FinishCookingModal
+                    onClose={() => setFinishingId(null)}
+                    onSuccess={() => {
+                        setFinishingId(null);
+                        loadQueue();
+                    }}
+                    orderId={finishingId}
+                    showToast={showToast}
+                />
+            )}
             <div className="kds">
                 <div>
                     <h1 style={{ fontSize: 24, fontWeight: 700, margin: 0 }}>Sistem Tampilan Dapur (Kitchen KDS)</h1>
@@ -1266,6 +1738,7 @@ function Kitchen({ onSelectOrder, showToast }) {
                                 <span>
                                     <small>{c.order_number}</small>
                                     <b>{c.customer_name || 'Pelanggan Langsung'}</b>
+                                    {c.is_late && <span style={{ display: 'block', marginTop: 4 }}><LateBadge order={c} /></span>}
                                 </span>
                                 <Badge tone="red">Target: {formatTime(c.target_at)}</Badge>
                             </div>
@@ -1313,6 +1786,7 @@ function Kitchen({ onSelectOrder, showToast }) {
                                 <span>
                                     <small>{c.order_number}</small>
                                     <b>{c.customer_name || 'Pelanggan Langsung'}</b>
+                                    {c.is_late && <span style={{ display: 'block', marginTop: 4 }}><LateBadge order={c} /></span>}
                                 </span>
                                 <Badge tone="yellow">{formatTime(c.target_at)}</Badge>
                             </div>
@@ -1329,10 +1803,10 @@ function Kitchen({ onSelectOrder, showToast }) {
                             <div style={{ display: 'flex', gap: '8px' }}>
                                 <Button
                                     disabled={actingId === c.id}
-                                    onClick={() => handleMarkReady(c)}
+                                    onClick={() => setFinishingId(c.id)}
                                     style={{ flex: 1 }}
                                 >
-                                    {actingId === c.id ? 'Memproses...' : '✓ Tandai Siap'}
+                                    ✓ Tandai Siap
                                 </Button>
                                 <Button light onClick={() => onSelectOrder(c.id)}>Detail</Button>
                             </div>
@@ -1360,7 +1834,7 @@ function Kitchen({ onSelectOrder, showToast }) {
                             Aturan Produksi Makanan:
                         </b>
                         <ul style={{ paddingLeft: '18px', color: 'var(--text-secondary)', fontSize: 13, lineHeight: 1.6 }}>
-                            <li>Bahan baku teralokasi otomatis dipotong dari stok dapur saat pesanan berstatus konfirmasi.</li>
+                            <li>Bahan dicadangkan saat pesanan dikonfirmasi. Stok fisik baru berkurang saat pemakaian dicatat.</li>
                             <li>Pastikan takaran bumbu dan porsi sesuai standar pada kartu resep.</li>
                             <li>Tandai pesanan &quot;Siap Saji&quot; agar kasir atau pramusaji dapat segera menyerahkannya ke meja pelanggan.</li>
                         </ul>
@@ -1384,19 +1858,24 @@ function NewOrder({ showToast, onSelectOrder }) {
     const [cart, setCart] = useState({});
     const [customerName, setCustomerName] = useState('');
     const [notes, setNotes] = useState('');
+    const [isDelivery, setIsDelivery] = useState(false);
+    const [address, setAddress] = useState('');
+    const [contact, setContact] = useState('');
     const [targetAt, setTargetAt] = useState('');
     const [searchQuery, setSearchQuery] = useState('');
     const [saving, setSaving] = useState(false);
+
+    const loadMenus = useCallback(() => api.menus.list({ active: true, per_page: 50 }).then((res) => {
+        setMenus(res.data || []);
+    }).catch(() => {}), []);
 
     useEffect(() => {
         const d = new Date(Date.now() + 25 * 60000);
         const isoLocal = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
         setTargetAt(isoLocal);
 
-        api.menus.list({ active: true, per_page: 50 }).then((res) => {
-            setMenus(res.data || []);
-        }).catch(() => {});
-    }, []);
+        loadMenus();
+    }, [loadMenus]);
 
     const filteredMenus = useMemo(() => {
         if (!searchQuery.trim()) return menus;
@@ -1405,11 +1884,8 @@ function NewOrder({ showToast, onSelectOrder }) {
     }, [menus, searchQuery]);
 
     const total = useMemo(() => {
-        return Object.entries(cart).reduce((sum, [menuId, qty]) => {
-            const price = 25000;
-            return sum + (price * (qty || 0));
-        }, 0);
-    }, [cart]);
+        return menus.reduce((sum, menu) => sum + (Number(menu.price || 0) * (cart[menu.id] || 0)), 0);
+    }, [cart, menus]);
 
     const handleSaveOrder = async () => {
         const items = Object.entries(cart)
@@ -1417,7 +1893,7 @@ function NewOrder({ showToast, onSelectOrder }) {
             .map(([menuId, qty]) => ({
                 menu_id: menuId,
                 quantity: qty,
-                unit_price: 25000,
+                unit_price: menus.find((menu) => menu.id === menuId)?.price,
             }));
 
         if (items.length === 0) {
@@ -1430,6 +1906,12 @@ function NewOrder({ showToast, onSelectOrder }) {
             return;
         }
 
+        const needsDelivery = isDelivery && kind !== 'Makan di Tempat';
+        if (needsDelivery && (!address.trim() || !contact.trim())) {
+            showToast('Harap isi alamat tujuan dan kontak penerima!', 'error');
+            return;
+        }
+
         setSaving(true);
         try {
             const orderType = kind === 'Katering' ? 'CATERING' : 'DIRECT';
@@ -1437,17 +1919,18 @@ function NewOrder({ showToast, onSelectOrder }) {
                 order_type: orderType,
                 customer_name: customerName.trim(),
                 target_at: new Date(targetAt).toISOString(),
-                payment_status: 'PAID',
                 notes: notes.trim() || null,
+                delivery: needsDelivery ? { address: address.trim(), recipient_contact: contact.trim() } : null,
                 items,
             });
 
-            const confirmed = await api.orders.confirm(created.data.id, created.data.lock_version, true);
+            const confirmed = await api.orders.confirm(created.data.id, created.data.lock_version, false);
             showToast('Pesanan berhasil dibuat dan bahan berhasil dialokasikan!');
             onSelectOrder(confirmed.data.id);
             go('orders');
         } catch (err) {
             showToast(err.message, 'error');
+            loadMenus();
         } finally {
             setSaving(false);
         }
@@ -1480,17 +1963,18 @@ function NewOrder({ showToast, onSelectOrder }) {
                     <div className="food-grid">
                         {filteredMenus.map((f) => {
                             const count = cart[f.id] || 0;
+                            const hasPrice = f.price != null;
                             return (
                                 <article className="food-card" key={f.id}>
                                     <div className="food-badge-wrapper">
                                         <span>🍛</span>
                                         <div style={{ position: 'absolute', top: 8, right: 8 }}>
-                                            <Badge tone="green">Tersedia</Badge>
+                                            <Badge tone={hasPrice ? 'green' : 'yellow'}>{hasPrice ? 'Tersedia' : 'Belum ada harga'}</Badge>
                                         </div>
                                     </div>
                                     <div>
                                         <h3>{f.name}</h3>
-                                        <div className="price">{rupiah(25000)}</div>
+                                        <div className="price">{hasPrice ? rupiah(f.price) : 'Atur di Menu & Resep'}</div>
                                         <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '4px 0 0' }}>
                                             Kode: {f.code}
                                         </p>
@@ -1509,7 +1993,9 @@ function NewOrder({ showToast, onSelectOrder }) {
                                             </span>
                                             <button
                                                 className="plus"
+                                                disabled={!hasPrice}
                                                 onClick={() => setCart({ ...cart, [f.id]: count + 1 })}
+                                                style={hasPrice ? undefined : { opacity: 0.4, cursor: 'not-allowed' }}
                                                 type="button"
                                             >
                                                 ＋
@@ -1548,6 +2034,26 @@ function NewOrder({ showToast, onSelectOrder }) {
                         />
                     </div>
 
+                    {kind !== 'Makan di Tempat' && (
+                        <label style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, minHeight: 44, fontSize: 14, cursor: 'pointer' }}>
+                            <input checked={isDelivery} onChange={(e) => setIsDelivery(e.target.checked)} style={{ width: 18, height: 18 }} type="checkbox" />
+                            Diantar ke alamat pelanggan
+                        </label>
+                    )}
+
+                    {kind !== 'Makan di Tempat' && isDelivery && (
+                        <>
+                            <div className="form-group" style={{ marginBottom: 12 }}>
+                                <label htmlFor="new-order-address">Alamat Tujuan *</label>
+                                <textarea className="form-control" id="new-order-address" maxLength={500} onChange={(e) => setAddress(e.target.value)} rows="2" value={address} />
+                            </div>
+                            <div className="form-group" style={{ marginBottom: 12 }}>
+                                <label htmlFor="new-order-contact">Kontak Penerima *</label>
+                                <input className="form-control" id="new-order-contact" maxLength={50} onChange={(e) => setContact(e.target.value)} type="tel" value={contact} />
+                            </div>
+                        </>
+                    )}
+
                     <div className="form-group" style={{ marginBottom: 12 }}>
                         <label>Catatan Khusus (Dapur / Alergi)</label>
                         <textarea
@@ -1567,7 +2073,7 @@ function NewOrder({ showToast, onSelectOrder }) {
                                 return (
                                     <div className="cart-line" key={f.id}>
                                         <span>{q}× {f.name}</span>
-                                        <b>{rupiah(25000 * q)}</b>
+                                        <b>{rupiah(Number(f.price || 0) * q)}</b>
                                     </div>
                                 );
                             })
@@ -1579,10 +2085,8 @@ function NewOrder({ showToast, onSelectOrder }) {
                     </div>
 
                     <div className="totals">
-                        <p>Subtotal Item <b>{rupiah(total)}</b></p>
-                        <p>Pajak Restoran (PB1 10%) <b>{rupiah(total * 0.1)}</b></p>
-                        <p style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)', borderTop: '1px dashed var(--slate-300)', paddingTop: 8 }}>
-                            Total Pembayaran <b>{rupiah(total * 1.1)}</b>
+                        <p style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)' }}>
+                            Total Tagihan <b>{rupiah(total)}</b>
                         </p>
                     </div>
 
@@ -1660,7 +2164,7 @@ function Catering({ onSelectOrder, showToast }) {
                     detail="Kesiapan bahan di gudang"
                     icon={<Icons.Check style={{ width: 22, height: 22 }} />}
                     label="Status Alokasi"
-                    value={`${cateringOrders.filter((o) => o.allocations?.length > 0).length} Acara Siap`}
+                    value={`${cateringOrders.filter((o) => lockedAllocations(o).length > 0).length} Acara Siap`}
                 />
                 <Stat
                     detail="Total nilai katering"
@@ -1696,8 +2200,8 @@ function Catering({ onSelectOrder, showToast }) {
                                 </p>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, borderTop: '1px solid var(--slate-100)', paddingTop: 8 }}>
                                     <span style={{ color: 'var(--text-muted)' }}>No: {e.order_number}</span>
-                                    <b style={{ color: e.allocations?.length > 0 ? 'var(--primary-700)' : 'var(--danger)' }}>
-                                        {e.allocations?.length > 0 ? '✓ Bahan Baku Terkunci' : '△ Perlu Alokasi'}
+                                    <b style={{ color: lockedAllocations(e).length > 0 ? 'var(--primary-700)' : 'var(--danger)' }}>
+                                        {lockedAllocations(e).length > 0 ? '✓ Bahan Baku Terkunci' : '△ Perlu Alokasi'}
                                     </b>
                                 </div>
                             </div>
@@ -1739,9 +2243,9 @@ function Catering({ onSelectOrder, showToast }) {
                         </div>
 
                         <h3 style={{ fontSize: 15, margin: '18px 0 8px' }}>Status Alokasi Bahan Baku Gudang</h3>
-                        {selectedOrder.allocations?.length > 0 ? (
+                        {lockedAllocations(selectedOrder).length > 0 ? (
                             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                                {selectedOrder.allocations.map((al) => (
+                                {lockedAllocations(selectedOrder).map((al) => (
                                     <div key={al.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '9px 12px', background: 'var(--primary-50)', border: '1px solid var(--primary-100)', borderRadius: 8, fontSize: 13, color: 'var(--primary-800)' }}>
                                         <span>✓ {al.ingredient?.name || 'Bahan'}</span>
                                         <b>{Number(al.allocated_quantity)} {al.ingredient?.base_unit?.code}</b>
@@ -2034,7 +2538,36 @@ function CreateIngredientModal({ ingredient = null, existingIngredients = [], on
 
 
 // 7. RECIPES VIEW
-function Recipes({ showToast }) {
+function MenuPriceForm({ menu, onSaved, showToast }) {
+    const [price, setPrice] = useState(menu.price ?? '');
+    const [saving, setSaving] = useState(false);
+
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        setSaving(true);
+        try {
+            const res = await api.menus.update(menu.id, { price: Number(price) });
+            onSaved(res.data);
+            showToast('Harga menu tersimpan. Pesanan lama tetap memakai harga sebelumnya.');
+        } catch (err) {
+            showToast(err.message, 'error');
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    return (
+        <form onSubmit={handleSubmit} style={{ display: 'flex', alignItems: 'flex-end', gap: 12, marginBottom: 16 }}>
+            <div className="form-group" style={{ flex: 1 }}>
+                <label htmlFor="menu-price">Harga per Porsi (Rp)</label>
+                <input className="form-control" id="menu-price" inputMode="numeric" max="100000000" min="1" onChange={(e) => setPrice(e.target.value)} placeholder="Belum diatur" required step="1" type="number" value={price} />
+            </div>
+            <Button disabled={saving || Number(price) === Number(menu.price ?? 0)} type="submit">{saving ? 'Menyimpan...' : 'Simpan Harga'}</Button>
+        </form>
+    );
+}
+
+function Recipes({ showToast, user }) {
     const [menus, setMenus] = useState([]);
     const [selectedMenu, setSelectedMenu] = useState(null);
     const [recipeVersions, setRecipeVersions] = useState([]);
@@ -2151,7 +2684,7 @@ function Recipes({ showToast }) {
                                     <div style={{ fontSize: 24 }}>🍛</div>
                                     <div style={{ flex: 1 }}>
                                         <b style={{ color: isSelected ? 'var(--primary-800)' : 'var(--text-primary)', fontSize: 14.5 }}>{m.name}</b>
-                                        <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Kode: {m.code}</div>
+                                        <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Kode: {m.code} · {m.price != null ? rupiah(m.price) : 'Harga belum diatur'}</div>
                                     </div>
                                     <Badge tone={m.active ? 'mint' : 'gray'}>{m.active ? 'Aktif' : 'Non-aktif'}</Badge>
                                 </button>
@@ -2166,6 +2699,17 @@ function Recipes({ showToast }) {
                         <Button disabled={!selectedMenu || recipesLoading || activating} onClick={() => setShowRecipeModal(true)}>Tambah Resep</Button>
                     </div>
                     <Panel style={{ marginTop: 12 }}>
+                        {selectedMenu && hasRole(user, ['OWNER_ADMIN']) && (
+                            <MenuPriceForm
+                                key={selectedMenu.id}
+                                menu={selectedMenu}
+                                onSaved={(saved) => {
+                                    setMenus((list) => list.map((menu) => menu.id === saved.id ? saved : menu));
+                                    setSelectedMenu((current) => current?.id === saved.id ? saved : current);
+                                }}
+                                showToast={showToast}
+                            />
+                        )}
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 16 }}>
                             <div className="form-group">
                                 <label>Hasil Takaran (Yield)</label>
@@ -2349,6 +2893,7 @@ function CreateRecipeModal({ menu, onClose, onSuccess, showToast }) {
 
 function CreateMenuModal({ onClose, onSuccess, showToast }) {
     const [name, setName] = useState('');
+    const [price, setPrice] = useState('');
     const [saving, setSaving] = useState(false);
 
     const handleSubmit = async (e) => {
@@ -2362,6 +2907,7 @@ function CreateMenuModal({ onClose, onSuccess, showToast }) {
         try {
             await api.menus.create({
                 name: name.trim(),
+                price: Number(price),
                 active: true,
             });
             showToast('Menu baru berhasil ditambahkan!');
@@ -2389,6 +2935,11 @@ function CreateMenuModal({ onClose, onSuccess, showToast }) {
                         placeholder="Contoh: Nasi Liwet Sunda Komplit"
                         value={name}
                     />
+                </div>
+
+                <div className="form-group">
+                    <label htmlFor="new-menu-price">Harga per Porsi (Rp) *</label>
+                    <input className="form-control" id="new-menu-price" inputMode="numeric" max="100000000" min="1" onChange={(e) => setPrice(e.target.value)} placeholder="Contoh: 28000" required step="1" type="number" value={price} />
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '10px' }}>
@@ -2442,8 +2993,9 @@ function Reports({ onSelectOrder }) {
                 title="Laporan Operasional"
             />
 
-            <Stats>
+            <Stats style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
                 <Stat detail="Transaksi berhasil" icon={<Icons.Check style={{ width: 22, height: 22 }} />} label="Pesanan Selesai" value={kpi.completed_orders || 0} />
+                <Stat detail={`${kpi.on_time_orders || 0} diserahkan tepat waktu`} icon={<Icons.Clock style={{ width: 22, height: 22 }} />} label="Pesanan Terlambat" tone="red" value={kpi.late_orders || 0} />
                 <Stat detail="Dibatalkan" icon={<Icons.AlertTriangle style={{ width: 22, height: 22 }} />} label="Pesanan Dibatalkan" tone="red" value={kpi.cancelled_orders || 0} />
                 <Stat detail="Sedang dimasak" icon={<Icons.Kitchen style={{ width: 22, height: 22 }} />} label="Dalam Proses" tone="blue" value={kpi.in_preparation_orders || 0} />
                 <Stat detail="Estimasi omset berjalan" icon={<Icons.TrendingUp style={{ width: 22, height: 22 }} />} label="Total Pendapatan" value={rupiah(kpi.total_revenue || 0)} />
@@ -2593,6 +3145,303 @@ function WhatsAppContact({ showToast }) {
 }
 
 // MAIN DASHBOARD APP CONTAINER
+// Daftar pesanan antar: Siap, Dalam Pengantaran, lalu Telah Diterima
+function Delivery({ onSelectOrder, showToast, user }) {
+    const [tab, setTab] = useState('Perlu Diantar');
+    const [orders, setOrders] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState('');
+    const [savingId, setSavingId] = useState(null);
+    const canDeliver = hasRole(user, ['OWNER_ADMIN', 'DELIVERY']);
+    const isDone = tab === 'Telah Diterima';
+
+    const loadDeliveries = useCallback(async () => {
+        try {
+            const res = await api.deliveries.list(isDone ? { status: 'DELIVERED' } : {});
+            setOrders(res.data || []);
+            setError('');
+        } catch (err) {
+            setOrders([]);
+            setError(err.message);
+        } finally {
+            setLoading(false);
+        }
+    }, [isDone]);
+
+    useEffect(() => {
+        setLoading(true);
+        setOrders([]);
+        loadDeliveries();
+        const interval = setInterval(loadDeliveries, 10000);
+        return () => clearInterval(interval);
+    }, [loadDeliveries, user?.id]);
+
+    const handleStep = async (order) => {
+        const starting = order.delivery.delivery_status === 'PENDING';
+        setSavingId(order.id);
+        try {
+            await (starting ? api.deliveries.start : api.deliveries.complete)(order.id, order.lock_version);
+            showToast(starting ? `Pesanan ${order.order_number} dalam pengantaran.` : `Pesanan ${order.order_number} telah diterima pelanggan.`);
+        } catch (err) {
+            showToast(err.message, 'error');
+        } finally {
+            await loadDeliveries();
+            setSavingId(null);
+        }
+    };
+
+    return (
+        <>
+            <Heading
+                eyebrow="PENGANTARAN PESANAN"
+                subtitle="Antar pesanan yang sudah siap, mulai dari target waktu paling awal."
+                title="Pengantaran"
+            />
+            <Panel className="filters">
+                <Tabs options={['Perlu Diantar', 'Telah Diterima']} setValue={setTab} value={tab} />
+            </Panel>
+            {error && <Panel><p role="alert" style={{ color: 'var(--danger)', margin: 0 }}>{error}</p></Panel>}
+            {!error && !orders.length && (
+                <Panel><p style={{ textAlign: 'center', padding: 30, margin: 0, color: 'var(--text-muted)' }}>
+                    {loading ? 'Memuat pesanan antar...' : isDone ? 'Belum ada pesanan yang diterima pelanggan.' : 'Belum ada pesanan antar yang siap dikirim.'}
+                </p></Panel>
+            )}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 320px), 1fr))', gap: 16 }}>
+                {orders.map((order) => {
+                    const badge = getOrderBadge(order);
+                    const delivery = order.delivery;
+                    return (
+                        <Panel key={order.id} style={{ display: 'grid', gap: 12, alignContent: 'start', margin: 0 }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'start' }}>
+                                <div>
+                                    <b style={{ fontSize: 16 }}>{order.customer_name || 'Pelanggan'}</b>
+                                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{order.order_number}</div>
+                                </div>
+                                <div style={{ display: 'grid', justifyItems: 'end', gap: 6 }}>
+                                    <Badge tone={badge.tone}>{badge.label}</Badge>
+                                    <LateBadge order={order} />
+                                </div>
+                            </div>
+                            <div style={{ fontSize: 14, display: 'grid', gap: 6 }}>
+                                <span><b>Alamat:</b> {delivery.address}</span>
+                                <span><b>Kontak:</b> <a href={`tel:${delivery.recipient_contact.replace(/[^\d+]/g, '')}`}>{delivery.recipient_contact}</a></span>
+                                <span><b>Target:</b> {formatDate(order.target_at)}</span>
+                                <span><b>Pesanan:</b> {(order.items || []).map((item) => `${item.quantity}x ${item.menu_name_snapshot}`).join(', ')}</span>
+                                <span><b>Sisa tagihan:</b> {rupiah(order.billing?.remaining_amount)}</span>
+                                {delivery.courier_name && <span><b>Petugas:</b> {delivery.courier_name}</span>}
+                                {delivery.delivered_at && <span><b>Diterima:</b> {formatDate(delivery.delivered_at)}</span>}
+                            </div>
+                            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                                {!isDone && canDeliver && (
+                                    <Button disabled={savingId !== null} onClick={() => handleStep(order)}>
+                                        {delivery.delivery_status === 'PENDING' ? 'Mulai Antar' : '✓ Telah Diterima'}
+                                    </Button>
+                                )}
+                                <Button light onClick={() => onSelectOrder(order.id)}>Detail</Button>
+                            </div>
+                        </Panel>
+                    );
+                })}
+            </div>
+        </>
+    );
+}
+
+const localDate = (date = new Date()) => date.toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+
+function ExpenseModal({ expense = null, onClose, onSuccess, showToast }) {
+    const [form, setForm] = useState({
+        expense_date: expense?.expense_date || localDate(),
+        category: expense?.category || 'INGREDIENT',
+        amount: expense ? String(expense.amount) : '',
+        description: expense?.description || '',
+    });
+    const [reason, setReason] = useState('');
+    const [error, setError] = useState('');
+    const [saving, setSaving] = useState(false);
+    // Kunci tetap selama formulir terbuka, sehingga percobaan ulang tidak mencatat pengeluaran dua kali.
+    const [idempotencyKey] = useState(createIdempotencyKey);
+    const setField = (name) => (event) => setForm((current) => ({ ...current, [name]: event.target.value }));
+
+    const handleSubmit = async (event) => {
+        event.preventDefault();
+        if (!form.expense_date || !(Number(form.amount) > 0) || !form.description.trim() || (expense && !reason.trim())) {
+            setError(`Isi tanggal, nominal lebih dari nol, keterangan${expense ? ', dan alasan koreksi' : ''}.`);
+            return;
+        }
+        const payload = { ...form, amount: Number(form.amount), description: form.description.trim() };
+        setSaving(true);
+        setError('');
+        try {
+            if (expense) {
+                await api.expenses.update(expense.id, { ...payload, reason: reason.trim(), lock_version: expense.lock_version });
+            } else {
+                await api.expenses.create(payload, idempotencyKey);
+            }
+            showToast(expense ? 'Koreksi pengeluaran tersimpan.' : 'Pengeluaran berhasil dicatat.');
+            onSuccess();
+        } catch (err) {
+            setError(err.message);
+            setSaving(false);
+        }
+    };
+
+    return (
+        <Modal onClose={onClose} title={expense ? 'Koreksi Pengeluaran' : 'Catat Pengeluaran'}>
+            <form onSubmit={handleSubmit} style={{ display: 'grid', gap: 16 }}>
+                <div className="form-group">
+                    <label htmlFor="expense-date">Tanggal</label>
+                    <input className="form-control" id="expense-date" max={localDate()} onChange={setField('expense_date')} type="date" value={form.expense_date} />
+                </div>
+                <div className="form-group">
+                    <label htmlFor="expense-category">Kategori</label>
+                    <select className="form-control" id="expense-category" onChange={setField('category')} value={form.category}>
+                        {Object.entries(EXPENSE_CATEGORIES).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+                    </select>
+                </div>
+                <div className="form-group">
+                    <label htmlFor="expense-amount">Nominal (Rp)</label>
+                    <input className="form-control" id="expense-amount" inputMode="numeric" min="1" onChange={setField('amount')} step="any" type="number" value={form.amount} />
+                </div>
+                <div className="form-group">
+                    <label htmlFor="expense-description">Keterangan</label>
+                    <input className="form-control" id="expense-description" maxLength={255} onChange={setField('description')} placeholder="Contoh: Belanja telur 2 kg" value={form.description} />
+                </div>
+                {expense && (
+                    <div className="form-group">
+                        <label htmlFor="expense-reason">Alasan koreksi</label>
+                        <input className="form-control" id="expense-reason" maxLength={255} onChange={(event) => setReason(event.target.value)} placeholder="Contoh: Salah ketik nominal" value={reason} />
+                    </div>
+                )}
+                {error && <p role="alert" style={{ color: 'var(--danger)', margin: 0 }}>{error}</p>}
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+                    <Button light disabled={saving} onClick={onClose}>Batal</Button>
+                    <Button disabled={saving} type="submit">{saving ? 'Menyimpan...' : expense ? 'Simpan Koreksi' : 'Simpan Pengeluaran'}</Button>
+                </div>
+            </form>
+        </Modal>
+    );
+}
+
+// Pengeluaran operasional dan ringkasan arus kas
+function Finance({ showToast, user }) {
+    const [from, setFrom] = useState(() => localDate());
+    const [to, setTo] = useState(() => localDate());
+    const [cashFlow, setCashFlow] = useState(null);
+    const [expenses, setExpenses] = useState([]);
+    const [error, setError] = useState('');
+    const [editing, setEditing] = useState(null);
+
+    const loadFinance = useCallback(async () => {
+        if (!from || !to) return;
+        try {
+            const [cashFlowRes, expensesRes] = await Promise.all([
+                api.reports.cashFlow({ from, to }),
+                api.expenses.list({ from, to, per_page: 100 }),
+            ]);
+            setCashFlow(cashFlowRes);
+            setExpenses(expensesRes.data || []);
+            setError('');
+        } catch (err) {
+            setCashFlow(null);
+            setExpenses([]);
+            setError(err.message);
+        }
+    }, [from, to]);
+
+    useEffect(() => {
+        loadFinance();
+    }, [loadFinance, user?.id]);
+
+    const breakdown = (values, labels) => Object.entries(values || {}).map(([code, total]) => `${labels[code]} ${rupiah(total)}`).join(' · ') || 'Belum ada catatan';
+
+    return (
+        <>
+            <Heading
+                action={<Button onClick={() => setEditing({})}><Icons.Plus style={{ width: 17, height: 17 }} /><span>Catat Pengeluaran</span></Button>}
+                eyebrow="KEUANGAN OPERASIONAL"
+                subtitle="Ringkasan uang masuk dan keluar. Ini bukan laporan laba rugi."
+                title="Arus Kas"
+            />
+
+            <Panel className="filters">
+                <div className="form-group">
+                    <label htmlFor="cash-from">Dari tanggal</label>
+                    <input className="form-control" id="cash-from" max={to} onChange={(event) => setFrom(event.target.value)} type="date" value={from} />
+                </div>
+                <div className="form-group">
+                    <label htmlFor="cash-to">Sampai tanggal</label>
+                    <input className="form-control" id="cash-to" min={from} onChange={(event) => setTo(event.target.value)} type="date" value={to} />
+                </div>
+            </Panel>
+
+            {error && <Panel><p role="alert" style={{ color: 'var(--danger)', margin: 0 }}>{error}</p></Panel>}
+
+            <Stats>
+                <Stat detail={breakdown(cashFlow?.income.by_method, PAYMENT_METHODS)} icon={<Icons.TrendingUp style={{ width: 22, height: 22 }} />} label="Penerimaan" value={rupiah(cashFlow?.income.total)} />
+                <Stat detail={breakdown(cashFlow?.expense.by_category, EXPENSE_CATEGORIES)} icon={<Icons.Finance style={{ width: 22, height: 22 }} />} label="Pengeluaran" tone="red" value={rupiah(cashFlow?.expense.total)} />
+                <Stat detail="Penerimaan dikurangi pengeluaran" icon={<Icons.Reports style={{ width: 22, height: 22 }} />} label="Selisih Kas" tone="blue" value={rupiah(cashFlow?.net)} />
+            </Stats>
+
+            <Panel>
+                <div className="panel-head"><h2>Daftar Pengeluaran</h2></div>
+                {!expenses.length ? (
+                    <p style={{ textAlign: 'center', padding: 30, margin: 0, color: 'var(--text-muted)' }}>Belum ada pengeluaran pada periode ini.</p>
+                ) : (
+                    <div className="table-wrap">
+                        <table>
+                            <thead><tr><th>Tanggal</th><th>Kategori</th><th>Keterangan</th><th>Nominal</th><th>Pencatat</th><th>Aksi</th></tr></thead>
+                            <tbody>
+                                {expenses.map((expense) => (
+                                    <tr key={expense.id}>
+                                        <td>{formatDay(expense.expense_date)}</td>
+                                        <td>{EXPENSE_CATEGORIES[expense.category]}</td>
+                                        <td>
+                                            <b>{expense.description}</b>
+                                            {expense.corrections.map((correction) => (
+                                                <div key={correction.corrected_at} style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                                                    Dikoreksi {formatDate(correction.corrected_at)} oleh {correction.corrected_by_name}: {describeCorrection(correction)}. Alasan: {correction.after.reason}
+                                                </div>
+                                            ))}
+                                        </td>
+                                        <td style={{ whiteSpace: 'nowrap' }}><b>{rupiah(expense.amount)}</b></td>
+                                        <td>{expense.recorded_by_name}</td>
+                                        <td><button className="detail" onClick={() => setEditing(expense)} type="button">Koreksi</button></td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
+            </Panel>
+
+            {editing && (
+                <ExpenseModal
+                    expense={editing.id ? editing : null}
+                    onClose={() => setEditing(null)}
+                    onSuccess={() => { setEditing(null); loadFinance(); }}
+                    showToast={showToast}
+                />
+            )}
+        </>
+    );
+}
+
+const formatDay = (day) => new Date(`${day}T00:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+
+function describeCorrection({ before, after }) {
+    const fields = {
+        expense_date: ['tanggal', formatDay],
+        category: ['kategori', (value) => EXPENSE_CATEGORIES[value]],
+        amount: ['nominal', rupiah],
+        description: ['keterangan', (value) => `"${value}"`],
+    };
+    return Object.entries(fields)
+        .filter(([field]) => before[field] !== after[field])
+        .map(([field, [label, format]]) => `${label} ${format(before[field])} menjadi ${format(after[field])}`)
+        .join(', ');
+}
+
 const pages = {
     summary: Summary,
     orders: Orders,
@@ -2600,6 +3449,8 @@ const pages = {
     whatsapp: WhatsAppContact,
     'new-order': NewOrder,
     catering: Catering,
+    delivery: Delivery,
+    finance: Finance,
     inventory: Inventory,
     recipes: Recipes,
     reports: Reports,
@@ -2643,7 +3494,7 @@ export default function DashboardApp() {
         try {
             const res = await api.auth.login(email, 'password');
             setUser(res.data);
-            showToast(`Beralih ke akun ${res.data.name} (${res.data.roles?.[0]?.name})!`);
+            showToast(`Beralih ke akun ${res.data.name} (${roleLabel(res.data)})!`);
         } catch (err) {
             showToast(err.message, 'error');
         }
@@ -2671,6 +3522,7 @@ export default function DashboardApp() {
             <PageComponent
                 onSelectOrder={(id) => setSelectedOrderId(id)}
                 showToast={showToast}
+                user={user}
             />
 
             {selectedOrderId && (
@@ -2679,6 +3531,7 @@ export default function DashboardApp() {
                     onRefresh={() => {}}
                     orderId={selectedOrderId}
                     showToast={showToast}
+                    user={user}
                 />
             )}
 

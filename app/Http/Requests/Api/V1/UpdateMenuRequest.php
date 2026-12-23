@@ -37,6 +37,7 @@ class UpdateMenuRequest extends FormRequest
                 Rule::unique('menus', 'code')->ignore($menu instanceof Menu ? $menu->id : null),
             ],
             'name' => ['sometimes', 'required', 'string', 'max:120'],
+            'price' => ['sometimes', 'required', 'integer', 'min:1', 'max:100000000'],
             'active' => ['sometimes', 'boolean'],
         ];
     }

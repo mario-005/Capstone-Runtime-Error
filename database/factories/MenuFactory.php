@@ -20,6 +20,7 @@ class MenuFactory extends Factory
         return [
             'code' => fake()->unique()->bothify('MENU-####'),
             'name' => fake()->unique()->words(2, true),
+            'price' => 25000,
             'active' => true,
         ];
     }

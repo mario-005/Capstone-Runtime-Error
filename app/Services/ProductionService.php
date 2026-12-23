@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\IdempotencyKey;
 use App\Models\Ingredient;
+use App\Models\MaterialAllocation;
 use App\Models\MaterialUsage;
 use App\Models\Order;
 use App\Models\OrderItem;
@@ -14,7 +15,6 @@ use App\Models\ProductionStatusHistory;
 use App\Models\StockMovement;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
@@ -26,15 +26,17 @@ class ProductionService
 
     public function startProduction(Order $order, User $actor, int $lockVersion): Production
     {
-        if ($order->lock_version !== $lockVersion) {
-            throw new ConflictHttpException('Versi data pesanan sudah berubah (stale version). Silakan muat ulang data.');
-        }
+        return DB::transaction(function () use ($order, $actor, $lockVersion): Production {
+            $order = Order::query()->lockForUpdate()->findOrFail($order->id);
 
-        if ($order->order_status !== 'CONFIRMED') {
-            throw new ConflictHttpException("Produksi hanya dapat dimulai dari status 'CONFIRMED', status saat ini: '{$order->order_status}'.");
-        }
+            if ($order->lock_version !== $lockVersion) {
+                throw new ConflictHttpException('Versi data pesanan sudah berubah (stale version). Silakan muat ulang data.');
+            }
 
-        return DB::transaction(function () use ($order, $actor): Production {
+            if ($order->order_status !== 'CONFIRMED') {
+                throw new ConflictHttpException("Produksi hanya dapat dimulai dari status 'CONFIRMED', status saat ini: '{$order->order_status}'.");
+            }
+
             $fromOrderStatus = $order->order_status;
             $order->order_status = 'IN_PREPARATION';
             $order->lock_version += 1;
@@ -79,20 +81,29 @@ class ProductionService
      *     reason?: ?string
      * }  $data
      */
-    public function recordUsage(Order $order, User $actor, array $data, int $lockVersion, ?string $idempotencyKey = null): MaterialUsage
+    public function recordUsage(Order $order, User $actor, array $data, int $lockVersion, string $idempotencyKey): MaterialUsage
     {
-        if ($order->lock_version !== $lockVersion) {
-            throw new ConflictHttpException('Versi data pesanan sudah berubah (stale version). Silakan muat ulang data.');
-        }
+        return DB::transaction(function () use ($order, $actor, $data, $lockVersion, $idempotencyKey): MaterialUsage {
+            $order = Order::query()->lockForUpdate()->findOrFail($order->id);
+            $fingerprint = hash('sha256', json_encode($data));
 
-        $production = $order->production;
-        if (! $production || ! in_array($production->production_status, ['IN_PROGRESS', 'PARTIAL'], true)) {
-            throw new ConflictHttpException('Produksi harus dalam proses untuk mencatat pemakaian bahan.');
-        }
+            $replayedUsage = $this->findReplayedUsage($actor, $idempotencyKey, $fingerprint);
 
-        return DB::transaction(function () use ($order, $production, $actor, $data, $idempotencyKey): MaterialUsage {
+            if ($replayedUsage !== null) {
+                return $replayedUsage;
+            }
+
+            if ($order->lock_version !== $lockVersion) {
+                throw new ConflictHttpException('Versi data pesanan sudah berubah (stale version). Silakan muat ulang data.');
+            }
+
+            $production = $order->production;
+            if (! $production || ! in_array($production->production_status, ['IN_PROGRESS', 'PARTIAL'], true)) {
+                throw new ConflictHttpException('Produksi harus dalam proses untuk mencatat pemakaian bahan.');
+            }
+
             /** @var Ingredient $ingredient */
-            $ingredient = Ingredient::query()->with('baseUnit')->findOrFail($data['ingredient_id']);
+            $ingredient = Ingredient::query()->with('baseUnit')->lockForUpdate()->findOrFail($data['ingredient_id']);
 
             $factor = $this->conversionService->getConversionFactor(
                 $data['source_unit_id'],
@@ -108,23 +119,24 @@ class ProductionService
             $baseQty = $sourceQty * $factor;
             $roundedQty = round($baseQty, $ingredient->baseUnit->decimal_places ?? 3);
 
-            if ($roundedQty > (float) $ingredient->physical_quantity) {
-                throw new UnprocessableEntityHttpException(
-                    "Stok fisik bahan '{$ingredient->name}' ({$ingredient->physical_quantity}) tidak mencukupi untuk pemakaian ({$roundedQty}).",
-                );
-            }
-
             // BR-04: Deduct from allocation and physical
             $allocation = $order->allocations()
                 ->where('ingredient_id', $ingredient->id)
                 ->where('status', 'ACTIVE')
+                ->lockForUpdate()
                 ->first();
 
-            if ($allocation) {
-                $remainingAllocated = max(
-                    0,
-                    (float) $allocation->allocated_quantity - (float) $allocation->consumed_quantity - (float) $allocation->released_quantity,
+            $remainingAllocated = $allocation ? $this->remainingAllocation($allocation) : 0.0;
+            $freeStock = max(0, (float) $ingredient->physical_quantity - (float) $ingredient->allocated_quantity);
+            $usableQty = round($remainingAllocated + $freeStock, $ingredient->baseUnit->decimal_places ?? 3);
+
+            if ($roundedQty > $usableQty) {
+                throw new UnprocessableEntityHttpException(
+                    "Pemakaian bahan '{$ingredient->name}' ({$roundedQty}) melebihi alokasi pesanan ditambah stok tersedia ({$usableQty}). Stok yang dialokasikan untuk pesanan lain tidak dapat dipakai.",
                 );
+            }
+
+            if ($allocation) {
                 $deductAllocated = min($remainingAllocated, $roundedQty);
                 $allocation->consumed_quantity = (float) $allocation->consumed_quantity + $deductAllocated;
                 $allocation->save();
@@ -140,8 +152,8 @@ class ProductionService
             $idemRecord = IdempotencyKey::query()->create([
                 'user_id' => $actor->id,
                 'scope' => 'orders.usage',
-                'request_key' => $idempotencyKey ?? (string) Str::uuid(),
-                'fingerprint' => hash('sha256', json_encode($data)),
+                'request_key' => $idempotencyKey,
+                'fingerprint' => $fingerprint,
                 'status' => 'COMPLETED',
                 'response_code' => 201,
                 'created_at' => now(),
@@ -248,16 +260,20 @@ class ProductionService
 
     public function markReady(Order $order, User $actor, int $lockVersion): Order
     {
-        if ($order->lock_version !== $lockVersion) {
-            throw new ConflictHttpException('Versi data pesanan sudah berubah (stale version). Silakan muat ulang data.');
-        }
+        return DB::transaction(function () use ($order, $actor, $lockVersion): Order {
+            $order = Order::query()->lockForUpdate()->findOrFail($order->id);
 
-        $hasUnfulfilled = $order->items()->whereRaw('fulfilled_quantity < quantity')->exists();
-        if ($hasUnfulfilled) {
-            throw new UnprocessableEntityHttpException('Seluruh item pesanan harus dipenuhi sebelum pesanan ditandai siap.');
-        }
+            if ($order->lock_version !== $lockVersion) {
+                throw new ConflictHttpException('Versi data pesanan sudah berubah (stale version). Silakan muat ulang data.');
+            }
 
-        return DB::transaction(function () use ($order, $actor): Order {
+            $hasUnfulfilled = $order->items()->whereRaw('fulfilled_quantity < quantity')->exists();
+            if ($hasUnfulfilled) {
+                throw new UnprocessableEntityHttpException('Seluruh item pesanan harus dipenuhi sebelum pesanan ditandai siap.');
+            }
+
+            $this->closeAllocations($order);
+
             $fromStatus = $order->order_status;
             $order->order_status = 'READY';
             $order->ready_at = now();
@@ -283,6 +299,69 @@ class ProductionService
         });
     }
 
+    /**
+     * Release the unused part of every active allocation once production is finished, so leftover stock becomes available again.
+     */
+    private function closeAllocations(Order $order): void
+    {
+        $allocations = $order->allocations()
+            ->where('status', 'ACTIVE')
+            ->orderBy('ingredient_id')
+            ->lockForUpdate()
+            ->get();
+
+        foreach ($allocations as $allocation) {
+            $remaining = $this->remainingAllocation($allocation);
+
+            if ($remaining > 0) {
+                /** @var Ingredient $ingredient */
+                $ingredient = Ingredient::query()->lockForUpdate()->findOrFail($allocation->ingredient_id);
+                $ingredient->allocated_quantity = max(0, (float) $ingredient->allocated_quantity - $remaining);
+                $ingredient->save();
+
+                $allocation->released_quantity = (float) $allocation->released_quantity + $remaining;
+            }
+
+            $allocation->status = 'CLOSED';
+            $allocation->save();
+        }
+    }
+
+    private function remainingAllocation(MaterialAllocation $allocation): float
+    {
+        return max(
+            0,
+            (float) $allocation->allocated_quantity - (float) $allocation->consumed_quantity - (float) $allocation->released_quantity,
+        );
+    }
+
+    /**
+     * Return the usage already recorded for this idempotency key, so a repeated request never deducts stock twice.
+     */
+    private function findReplayedUsage(User $actor, string $idempotencyKey, string $fingerprint): ?MaterialUsage
+    {
+        /** @var IdempotencyKey|null $existingKey */
+        $existingKey = IdempotencyKey::query()
+            ->where('user_id', $actor->id)
+            ->where('scope', 'orders.usage')
+            ->where('request_key', $idempotencyKey)
+            ->lockForUpdate()
+            ->first();
+
+        if ($existingKey === null) {
+            return null;
+        }
+
+        if ($existingKey->fingerprint !== $fingerprint) {
+            throw new ConflictHttpException('Idempotency-Key sudah dipakai untuk permintaan pemakaian bahan yang berbeda.');
+        }
+
+        return MaterialUsage::query()
+            ->where('idempotency_key_id', $existingKey->id)
+            ->firstOrFail()
+            ->load(['ingredient.baseUnit', 'sourceUnit']);
+    }
+
     public function markHandedOver(Order $order, User $actor, int $lockVersion): Order
     {
         if ($order->lock_version !== $lockVersion) {
@@ -291,6 +370,10 @@ class ProductionService
 
         if ($order->order_status !== 'READY') {
             throw new ConflictHttpException("Pesanan hanya dapat diserahkan dari status 'READY', status saat ini: '{$order->order_status}'.");
+        }
+
+        if ($order->delivery && $order->delivery->delivery_status !== 'DELIVERED') {
+            throw new ConflictHttpException('Pesanan antar diselesaikan melalui menu Pengantaran.');
         }
 
         return DB::transaction(function () use ($order, $actor): Order {

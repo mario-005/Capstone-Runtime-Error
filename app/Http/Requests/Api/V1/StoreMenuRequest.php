@@ -28,6 +28,7 @@ class StoreMenuRequest extends FormRequest
         return [
             'code' => ['nullable', 'string', 'regex:/^[A-Z]{1,3}[0-9]{0,3}$/', Rule::unique('menus', 'code')],
             'name' => ['required', 'string', 'max:120'],
+            'price' => ['nullable', 'integer', 'min:1', 'max:100000000'],
             'active' => ['sometimes', 'boolean'],
         ];
     }

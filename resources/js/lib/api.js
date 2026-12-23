@@ -12,6 +12,11 @@ export function getCsrfToken() {
     return '';
 }
 
+// getRandomValues juga tersedia di HTTP jaringan lokal, sedangkan randomUUID hanya di HTTPS/localhost.
+export function createIdempotencyKey() {
+    return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
 export async function apiFetch(path, options = {}) {
     const url = path.startsWith('/api') ? path : `/api/v1${path.startsWith('/') ? path : `/${path}`}`;
     const headers = {
@@ -63,6 +68,7 @@ export const api = {
             const query = new URLSearchParams(params).toString();
             return apiFetch(`/reports/operations${query ? `?${query}` : ''}`);
         },
+        cashFlow: (params) => apiFetch(`/reports/cash-flow?${new URLSearchParams(params)}`),
     },
 
     orders: {
@@ -75,6 +81,10 @@ export const api = {
             method: 'POST',
             body: JSON.stringify(payload),
         }),
+        update: (id, payload, lockVersion) => apiFetch(`/orders/${id}`, {
+            method: 'PUT',
+            body: JSON.stringify({ ...payload, lock_version: lockVersion }),
+        }),
         confirm: (id, lockVersion, allowShortage = false) => apiFetch(`/orders/${id}/confirm`, {
             method: 'POST',
             body: JSON.stringify({ lock_version: lockVersion, allow_shortage: allowShortage }),
@@ -82,6 +92,43 @@ export const api = {
         cancel: (id, lockVersion, reason = null) => apiFetch(`/orders/${id}/cancel`, {
             method: 'POST',
             body: JSON.stringify({ lock_version: lockVersion, reason }),
+        }),
+        pay: (id, payload, idempotencyKey) => apiFetch(`/orders/${id}/payments`, {
+            method: 'POST',
+            headers: { 'Idempotency-Key': idempotencyKey },
+            body: JSON.stringify(payload),
+        }),
+    },
+
+    deliveries: {
+        list: (params = {}) => {
+            const query = new URLSearchParams(params).toString();
+            return apiFetch(`/deliveries${query ? `?${query}` : ''}`);
+        },
+        save: (orderId, payload, lockVersion) => apiFetch(`/orders/${orderId}/delivery`, {
+            method: 'PUT',
+            body: JSON.stringify({ ...payload, lock_version: lockVersion }),
+        }),
+        start: (orderId, lockVersion) => apiFetch(`/orders/${orderId}/delivery/start`, {
+            method: 'POST',
+            body: JSON.stringify({ lock_version: lockVersion }),
+        }),
+        complete: (orderId, lockVersion) => apiFetch(`/orders/${orderId}/delivery/complete`, {
+            method: 'POST',
+            body: JSON.stringify({ lock_version: lockVersion }),
+        }),
+    },
+
+    expenses: {
+        list: (params) => apiFetch(`/expenses?${new URLSearchParams(params)}`),
+        create: (payload, idempotencyKey) => apiFetch('/expenses', {
+            method: 'POST',
+            headers: { 'Idempotency-Key': idempotencyKey },
+            body: JSON.stringify(payload),
+        }),
+        update: (id, payload) => apiFetch(`/expenses/${id}`, {
+            method: 'PUT',
+            body: JSON.stringify(payload),
         }),
     },
 
@@ -94,8 +141,9 @@ export const api = {
             method: 'POST',
             body: JSON.stringify({ lock_version: lockVersion }),
         }),
-        usage: (orderId, payload, lockVersion) => apiFetch(`/orders/${orderId}/production/usage`, {
+        usage: (orderId, payload, lockVersion, idempotencyKey) => apiFetch(`/orders/${orderId}/production/usage`, {
             method: 'POST',
+            headers: { 'Idempotency-Key': idempotencyKey },
             body: JSON.stringify({ ...payload, lock_version: lockVersion }),
         }),
         fulfillment: (orderId, payload, lockVersion) => apiFetch(`/orders/${orderId}/production/fulfillments`, {

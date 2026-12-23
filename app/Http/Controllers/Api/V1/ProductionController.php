@@ -17,6 +17,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 class ProductionController extends Controller
 {
@@ -73,14 +74,17 @@ class ProductionController extends Controller
             throw new AccessDeniedHttpException('Anda tidak memiliki akses untuk mencatat pemakaian bahan produksi.');
         }
 
-        $idempotencyKey = $request->header('Idempotency-Key');
+        $idempotencyKey = trim((string) $request->header('Idempotency-Key'));
+        if ($idempotencyKey === '' || strlen($idempotencyKey) > 100) {
+            throw new BadRequestHttpException('Header Idempotency-Key wajib diisi (maksimal 100 karakter) agar pemakaian bahan tidak tercatat ganda.');
+        }
 
         $usage = $this->productionService->recordUsage(
             order: $order,
             actor: $user,
             data: $request->validated(),
             lockVersion: $request->integer('lock_version'),
-            idempotencyKey: $idempotencyKey ? trim($idempotencyKey) : null,
+            idempotencyKey: $idempotencyKey,
         );
 
         return (new MaterialUsageResource($usage))

@@ -63,6 +63,25 @@ class MenuApiTest extends TestCase
         ]);
     }
 
+    public function test_owner_can_set_menu_price_and_clerk_cannot(): void
+    {
+        $owner = $this->userWithRole(RoleCode::OwnerAdmin);
+        $clerk = $this->userWithRole(RoleCode::OrderClerk);
+        $menu = Menu::factory()->create(['price' => null]);
+
+        $this->actingAs($owner)->patchJson("/api/v1/menus/{$menu->id}", ['price' => 28000])
+            ->assertOk()
+            ->assertJsonPath('data.price', 28000);
+
+        foreach ([0, -5000, 1500.5, null] as $invalidPrice) {
+            $this->actingAs($owner)->patchJson("/api/v1/menus/{$menu->id}", ['price' => $invalidPrice])
+                ->assertUnprocessable()->assertJsonValidationErrors('price');
+        }
+
+        $this->actingAs($clerk)->patchJson("/api/v1/menus/{$menu->id}", ['price' => 1000])->assertForbidden();
+        $this->assertDatabaseHas('menus', ['id' => $menu->id, 'price' => 28000]);
+    }
+
     public function test_operational_role_can_read_but_cannot_mutate_menu(): void
     {
         $clerk = $this->userWithRole(RoleCode::OrderClerk);

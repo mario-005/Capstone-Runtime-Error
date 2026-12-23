@@ -21,7 +21,7 @@ class DemoDataSeeder extends Seeder
 {
     public function run(): void
     {
-        $this->call(RoleSeeder::class);
+        $this->call(DeliveryUserSeeder::class);
 
         // 1. Create standard users
         $adminRole = Role::query()->where('code', RoleCode::OwnerAdmin->value)->firstOrFail();
@@ -32,7 +32,7 @@ class DemoDataSeeder extends Seeder
         $admin = User::query()->updateOrCreate(
             ['email' => 'admin@silihasih.com'],
             [
-                'name' => 'Budi Santoso',
+                'name' => 'Bang Ajiz',
                 'password_hash' => Hash::make('password'),
                 'active' => true,
             ]
@@ -42,7 +42,7 @@ class DemoDataSeeder extends Seeder
         $clerk = User::query()->updateOrCreate(
             ['email' => 'kasir@silihasih.com'],
             [
-                'name' => 'Siti Rahma',
+                'name' => 'Teh Indah',
                 'password_hash' => Hash::make('password'),
                 'active' => true,
             ]
@@ -52,7 +52,7 @@ class DemoDataSeeder extends Seeder
         $kitchen = User::query()->updateOrCreate(
             ['email' => 'dapur@silihasih.com'],
             [
-                'name' => 'Chef Joko',
+                'name' => 'Mama Alek',
                 'password_hash' => Hash::make('password'),
                 'active' => true,
             ]
@@ -62,7 +62,7 @@ class DemoDataSeeder extends Seeder
         $inventory = User::query()->updateOrCreate(
             ['email' => 'gudang@silihasih.com'],
             [
-                'name' => 'Rian Logistik',
+                'name' => 'Mama Alek',
                 'password_hash' => Hash::make('password'),
                 'active' => true,
             ]
@@ -223,7 +223,7 @@ class DemoDataSeeder extends Seeder
         foreach ($menusData as $m) {
             $menu = Menu::query()->updateOrCreate(
                 ['code' => $m['code']],
-                ['name' => $m['name'], 'active' => true]
+                ['name' => $m['name'], 'price' => $m['price'], 'active' => true]
             );
 
             // Active recipe version

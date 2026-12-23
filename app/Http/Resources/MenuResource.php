@@ -18,6 +18,7 @@ class MenuResource extends JsonResource
             'id' => $this->id,
             'code' => $this->code,
             'name' => $this->name,
+            'price' => $this->price !== null ? (float) $this->price : null,
             'active' => $this->active,
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),

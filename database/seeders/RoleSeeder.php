@@ -18,6 +18,7 @@ class RoleSeeder extends Seeder
             RoleCode::OrderClerk->value => 'Penerima Pesanan',
             RoleCode::Kitchen->value => 'Dapur',
             RoleCode::Inventory->value => 'Persediaan',
+            RoleCode::Delivery->value => 'Pengantaran',
         ];
 
         foreach ($roleNames as $code => $name) {

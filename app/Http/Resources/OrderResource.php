@@ -23,6 +23,7 @@ class OrderResource extends JsonResource
             'customer_name' => $this->customer_name,
             'target_at' => $this->target_at?->toISOString(),
             'order_status' => $this->order_status,
+            'is_late' => $this->isLate(),
             'payment_status' => $this->payment_status,
             'notes' => $this->notes,
             'created_by' => $this->created_by,
@@ -37,6 +38,16 @@ class OrderResource extends JsonResource
             'items' => OrderItemResource::collection($this->whenLoaded('items')),
             'allocations' => MaterialAllocationResource::collection($this->whenLoaded('allocations')),
             'production' => new ProductionResource($this->whenLoaded('production')),
+            'delivery' => new OrderDeliveryResource($this->whenLoaded('delivery')),
+            'payments' => PaymentResource::collection($this->whenLoaded('payments')),
+            'billing' => $this->when(
+                $this->relationLoaded('payments') && $this->relationLoaded('items'),
+                fn (): array => [
+                    'total_amount' => $this->totalAmount(),
+                    'paid_amount' => $this->paidAmount(),
+                    'remaining_amount' => $this->remainingAmount(),
+                ],
+            ),
         ];
     }
 }
