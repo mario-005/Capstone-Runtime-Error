@@ -108,7 +108,7 @@ class DemoDataSeeder extends Seeder
         // 4. Ingredients
         $ingredientsData = [
             ['code' => 'BRS-001', 'name' => 'Beras Premium', 'base_unit_id' => $kg->id, 'purchase_unit_id' => $kg->id, 'physical_quantity' => 85.0],
-            ['code' => 'AYM-002', 'name' => 'Daging Ayam Segar', 'base_unit_id' => $kg->id, 'purchase_unit_id' => $kg->id, 'physical_quantity' => 28.0],
+            ['code' => 'AYM-002', 'name' => 'Daging Ayam Segar', 'base_unit_id' => $kg->id, 'purchase_unit_id' => $kg->id, 'physical_quantity' => 50.0],
             ['code' => 'MNY-003', 'name' => 'Minyak Goreng', 'base_unit_id' => $liter->id, 'purchase_unit_id' => $liter->id, 'physical_quantity' => 35.0],
             ['code' => 'SAP-004', 'name' => 'Daging Sapi Has', 'base_unit_id' => $kg->id, 'purchase_unit_id' => $kg->id, 'physical_quantity' => 18.0],
             ['code' => 'STN-005', 'name' => 'Santan Kental', 'base_unit_id' => $liter->id, 'purchase_unit_id' => $liter->id, 'physical_quantity' => 6.0],
